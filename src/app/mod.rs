@@ -27,7 +27,9 @@ use openzap::loader::{self, Fetch, Fetched, LoadEvent};
 use openzap::m3u::{Channel, Playlist};
 use openzap::pad;
 use openzap::platform;
-use openzap::player::{AspectMode, Player, PlayerEvent, PropertyKind, PropertyValue};
+use openzap::player::{
+    AspectMode, NativeDisplay, Player, PlayerEvent, PropertyKind, PropertyValue,
+};
 use openzap::proxy::{self, ProxyUrl};
 use openzap::timeshift::{self, Position, Target};
 use openzap::tracks::{self, Track};
@@ -426,6 +428,8 @@ pub struct App {
     list_drawn: Option<(f32, f32)>,
     /// The channel list was on screen last frame.
     list_was_shown: bool,
+    /// The window's X11/Wayland connection, handed to mpv.
+    native_display: NativeDisplay,
     /// Row hover highlight is off: the list scrolled under a still pointer
     /// (keys, gamepad). A touch on the Deck leaves the pointer there.
     hover_muted: bool,
@@ -578,6 +582,7 @@ impl App {
             scroll_trace: 0,
             list_drawn: None,
             hover_muted: false,
+            native_display: NativeDisplay::None,
             list_was_shown: false,
             view_pending: true,
             on_top_applied: None,
@@ -931,6 +936,10 @@ impl App {
         }
     }
 
+    pub fn set_native_display(&mut self, display: NativeDisplay) {
+        self.native_display = display;
+    }
+
     pub fn set_context(&mut self, ctx: egui::Context) {
         crate::icons::install_fonts(&ctx);
         palette::install(&ctx, self.config.view.theme);
@@ -1031,10 +1040,16 @@ impl App {
                 return false;
             }
         };
-        if let Err(e) = self.video.attach(&player, &self.ctx) {
-            self.dlog(&format!("video attach failed: {e}"));
-            self.status = format!("Video output unavailable: {e}");
-            return false;
+        match self.video.attach(&player, self.native_display, &self.ctx) {
+            Ok(api) => self.dlog(&format!(
+                "video: OpenGL via {api}, display {}",
+                self.native_display.name()
+            )),
+            Err(e) => {
+                self.dlog(&format!("video attach failed: {e}"));
+                self.status = format!("Video output unavailable: {e}");
+                return false;
+            }
         }
         // Warnings and errors are always read: they explain failures and
         // reveal broken audio. The debug log gets everything.

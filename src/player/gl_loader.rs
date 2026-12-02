@@ -17,6 +17,11 @@ impl GlLoader {
         imp::Loader::new().map(|inner| GlLoader { inner })
     }
 
+    /// The API of the current GL context ("EGL", "GLX", "WGL", "CGL").
+    pub fn api(&self) -> &'static str {
+        self.inner.api()
+    }
+
     /// Address of the GL function `name`, or null if unknown.
     ///
     /// Must be called with the GL context current on this thread.
@@ -54,6 +59,10 @@ mod imp {
             })
         }
 
+        pub fn api(&self) -> &'static str {
+            "WGL"
+        }
+
         pub fn get(&self, name: &CStr) -> *mut c_void {
             // SAFETY: the GL context is current (caller's contract) and `name` is NUL-terminated.
             let p = unsafe { (self.wgl_get_proc_address)(name.as_ptr()) };
@@ -85,6 +94,10 @@ mod imp {
             let lib = unsafe { Library::new("/System/Library/Frameworks/OpenGL.framework/OpenGL") }
                 .map_err(|e| format!("cannot load OpenGL.framework: {e}"))?;
             Ok(Loader { lib })
+        }
+
+        pub fn api(&self) -> &'static str {
+            "CGL"
         }
 
         pub fn get(&self, name: &CStr) -> *mut c_void {
@@ -169,6 +182,16 @@ mod imp {
                 return Err("neither libEGL nor libGL could be loaded".into());
             }
             Ok(Loader { egl, glx })
+        }
+
+        pub fn api(&self) -> &'static str {
+            if self.egl.as_ref().is_some_and(Backend::context_is_current) {
+                "EGL"
+            } else if self.glx.as_ref().is_some_and(Backend::context_is_current) {
+                "GLX"
+            } else {
+                "unknown"
+            }
         }
 
         pub fn get(&self, name: &CStr) -> *mut c_void {

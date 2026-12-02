@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use eframe::egui_glow;
 use eframe::glow::{self, HasContext};
-use openzap::player::{Player, PlayerError, RenderContext};
+use openzap::player::{NativeDisplay, Player, PlayerError, RenderContext};
 
 /// The texture mpv draws into, attached to a framebuffer object.
 struct Target {
@@ -58,14 +58,21 @@ impl VideoView {
     ///
     /// Must be called with the GL context current, which holds inside
     /// `App::ui` with eframe's glow backend.
-    pub fn attach(&self, player: &Player, ctx: &egui::Context) -> Result<(), PlayerError> {
+    /// Returns the GL API mpv renders with (for the log).
+    pub fn attach(
+        &self,
+        player: &Player,
+        display: NativeDisplay,
+        ctx: &egui::Context,
+    ) -> Result<&'static str, PlayerError> {
         let repaint = ctx.clone();
         // mpv calls this from its own thread when a frame is ready.
-        let render = RenderContext::new(player, move || repaint.request_repaint())?;
+        let render = RenderContext::new(player, display, move || repaint.request_repaint())?;
+        let api = render.gl_api();
         let mut state = self.lock();
         state.render = Some(render);
         state.needs_render = true;
-        Ok(())
+        Ok(api)
     }
 
     /// Frees mpv's renderer. Call before dropping the player, with the GL

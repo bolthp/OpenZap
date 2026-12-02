@@ -196,6 +196,7 @@ fn main() -> eframe::Result {
         "OpenZap",
         options,
         Box::new(move |cc| {
+            app.set_native_display(native_display(cc));
             app.set_context(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -220,6 +221,18 @@ fn install_desktop_entry(log: Option<&DebugLog>) {
     let result = openzap::desktop::install(&data_home, &exe, include_bytes!("../assets/icon.png"));
     if let Some(log) = log {
         log.line(&format!("desktop entry: {result:?}"));
+    }
+}
+
+/// The window's X11 or Wayland connection, which mpv needs to show VA-API
+/// frames without copying them.
+fn native_display(cc: &eframe::CreationContext) -> openzap::player::NativeDisplay {
+    use openzap::player::NativeDisplay;
+    use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+    match cc.display_handle().map(|h| h.as_raw()) {
+        Ok(RawDisplayHandle::Xlib(h)) => h.display.map_or(NativeDisplay::None, NativeDisplay::X11),
+        Ok(RawDisplayHandle::Wayland(h)) => NativeDisplay::Wayland(h.display),
+        _ => NativeDisplay::None,
     }
 }
 

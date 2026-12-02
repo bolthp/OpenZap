@@ -10,6 +10,41 @@ use super::{Inner, Player, PlayerError, check};
 
 type UpdateCallback = Box<dyn Fn() + Send + Sync>;
 
+/// The window system connection the GL context lives on. mpv needs it to
+/// show hardware-decoded (VA-API) frames straight from the GPU; without it
+/// they are copied to memory and back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeDisplay {
+    None,
+    /// Xlib `Display*`.
+    X11(NonNull<c_void>),
+    /// `wl_display*`.
+    Wayland(NonNull<c_void>),
+}
+
+impl NativeDisplay {
+    pub fn name(self) -> &'static str {
+        match self {
+            NativeDisplay::None => "none",
+            NativeDisplay::X11(_) => "X11",
+            NativeDisplay::Wayland(_) => "Wayland",
+        }
+    }
+
+    /// The render parameter for mpv, if any.
+    fn param(self) -> Option<sys::RenderParam> {
+        let (kind, display) = match self {
+            NativeDisplay::None => return None,
+            NativeDisplay::X11(d) => (sys::RENDER_PARAM_X11_DISPLAY, d),
+            NativeDisplay::Wayland(d) => (sys::RENDER_PARAM_WL_DISPLAY, d),
+        };
+        Some(sys::RenderParam {
+            kind,
+            data: display.as_ptr(),
+        })
+    }
+}
+
 /// mpv's OpenGL renderer for one [`Player`].
 ///
 /// Create it (and drop it) with the GL context current. It keeps the
@@ -22,6 +57,7 @@ pub struct RenderContext {
     // stable (heap) address, for as long as `raw` exists.
     _loader: Box<GlLoader>,
     _on_update: Box<UpdateCallback>,
+    gl_api: &'static str,
 }
 
 // SAFETY: the render API may be used from any single thread at a time as
@@ -51,8 +87,12 @@ impl RenderContext {
     /// The GL context must be current on this thread. `on_update` is called
     /// from an arbitrary thread whenever a new frame is available; it should
     /// only wake up the UI (e.g. request a repaint).
+    ///
+    /// `display` must stay open for as long as the render context exists
+    /// (it is the app window's own connection).
     pub fn new(
         player: &Player,
+        display: NativeDisplay,
         on_update: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, PlayerError> {
         let inner = Arc::clone(&player.inner);
@@ -63,7 +103,7 @@ impl RenderContext {
             get_proc_address: Some(get_proc_address),
             get_proc_address_ctx: &*loader as *const GlLoader as *mut c_void,
         };
-        let mut params = [
+        let mut params = vec![
             sys::RenderParam {
                 kind: sys::RENDER_PARAM_API_TYPE,
                 data: c"opengl".as_ptr() as *mut c_void,
@@ -72,11 +112,12 @@ impl RenderContext {
                 kind: sys::RENDER_PARAM_OPENGL_INIT_PARAMS,
                 data: &mut init as *mut _ as *mut c_void,
             },
-            sys::RenderParam {
-                kind: sys::RENDER_PARAM_INVALID,
-                data: ptr::null_mut(),
-            },
         ];
+        params.extend(display.param());
+        params.push(sys::RenderParam {
+            kind: sys::RENDER_PARAM_INVALID,
+            data: ptr::null_mut(),
+        });
         let mut raw = ptr::null_mut();
         // SAFETY: valid handle; `params` is INVALID-terminated and `init`,
         // `loader` outlive the call. The GL context is current (caller's contract).
@@ -96,12 +137,19 @@ impl RenderContext {
                 &*on_update as *const UpdateCallback as *mut c_void,
             );
         }
+        let gl_api = loader.api();
         Ok(RenderContext {
             inner,
             raw,
             _loader: loader,
             _on_update: on_update,
+            gl_api,
         })
+    }
+
+    /// The API of the GL context mpv renders with ("EGL", "GLX", ...).
+    pub fn gl_api(&self) -> &'static str {
+        self.gl_api
     }
 
     /// Lets mpv process pending work; returns true if a new frame must be
@@ -170,5 +218,28 @@ impl Drop for RenderContext {
             (api.mpv_render_context_set_update_callback)(self.raw.as_ptr(), None, ptr::null_mut());
             (api.mpv_render_context_free)(self.raw.as_ptr());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_becomes_the_matching_render_param() {
+        let mut x = 1u8;
+        let p = NonNull::from(&mut x).cast::<c_void>();
+        assert!(NativeDisplay::None.param().is_none());
+        let x11 = NativeDisplay::X11(p).param().unwrap();
+        assert_eq!(
+            (x11.kind, x11.data),
+            (sys::RENDER_PARAM_X11_DISPLAY, p.as_ptr())
+        );
+        let wl = NativeDisplay::Wayland(p).param().unwrap();
+        assert_eq!(
+            (wl.kind, wl.data),
+            (sys::RENDER_PARAM_WL_DISPLAY, p.as_ptr())
+        );
+        assert_eq!(NativeDisplay::Wayland(p).name(), "Wayland");
     }
 }

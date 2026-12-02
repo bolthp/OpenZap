@@ -22,7 +22,7 @@ mod gl_loader;
 mod render;
 
 use ffi::{Api, api, sys};
-pub use render::RenderContext;
+pub use render::{NativeDisplay, RenderContext};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlayerError {

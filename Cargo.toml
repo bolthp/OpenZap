@@ -5,7 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
-eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "system_fonts", "wayland", "web_screen_reader", "x11"] }
+eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "system_fonts", "wayland", "web_screen_reader"] }
 # Not a new crate (eframe already uses egui): only turns on the bundled
 # monochrome icon fonts, so symbols like ⏹ 🔊 ⛶ look the same everywhere.
 egui = { version = "0.37.0", default-features = false, features = ["monochrome_emoji_fonts"] }
@@ -18,8 +18,19 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 libloading = "0.9.0"
 quick-xml = "0.42.0"
 rfd = "0.17"
+# Already used by eframe: reads the X11/Wayland display for mpv (below).
+raw-window-handle = "0.6.2"
 # `socks-proxy` adds no crates: SOCKS support for the proxy setting.
 ureq = { version = "3.5.0", features = ["socks-proxy"] }
+
+# eframe's own `x11` feature, minus GLX: OpenGL then runs on EGL under X11
+# too, which mpv needs to show VA-API frames without copying them. These
+# are eframe's own crates; only their features are chosen here.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+egui-winit = { version = "0.37.0", default-features = false, features = ["x11"] }
+egui_glow = { version = "0.37.0", default-features = false, features = ["x11"] }
+glutin = { version = "0.32.3", default-features = false, features = ["egl", "x11"] }
+glutin-winit = { version = "0.5.0", default-features = false, features = ["egl", "x11"] }
 
 [profile.release]
 lto = "thin"
