@@ -1,0 +1,56 @@
+<!--
+  Windows installer (WiX Toolset 5). Built by release.yml:
+    wix build -arch x64 -d Version=0.7.0 -d SourceDir=<folder> -o OpenZap.msi wix/openzap.wxs
+  SourceDir holds what the zip holds: openzap.exe, libmpv-2.dll, licences.
+
+  Per-user install into %LOCALAPPDATA%\Programs\OpenZap: no administrator
+  rights, and the debug log next to the exe stays writable. A newer MSI
+  replaces the old one in place (same UpgradeCode, never change it).
+  Settings (%APPDATA%\OpenZap) and the cache (%LOCALAPPDATA%\OpenZap) are
+  not touched by installing or uninstalling.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="OpenZap"
+           Manufacturer="OpenZap"
+           Version="$(var.Version)"
+           UpgradeCode="7E870CCA-D27D-4089-8020-CF3B6383CEEC"
+           Scope="perUser"
+           Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of OpenZap is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="OpenZapIcon" SourceFile="assets\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="OpenZapIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/bolthp/openzap" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="OpenZap" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- One component: everything is replaced together on upgrade. Files in
+         the user profile need a registry key path (ICE38). -->
+    <Component Id="App" Directory="INSTALLFOLDER" Guid="9C4E2B1A-6F3D-4E7B-8A21-3D5C7B9E0F42">
+      <RegistryValue Root="HKCU" Key="Software\OpenZap" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      <File Id="OpenZapExe" Source="$(var.SourceDir)\openzap.exe" />
+      <File Source="$(var.SourceDir)\libmpv-2.dll" />
+      <File Source="$(var.SourceDir)\openzap-debug.bat" />
+      <File Source="$(var.SourceDir)\LICENSE" />
+      <File Source="$(var.SourceDir)\README.md" />
+      <File Source="$(var.SourceDir)\Inter-LICENSE.txt" />
+      <File Source="$(var.SourceDir)\Phosphor-LICENSE.txt" />
+      <Shortcut Id="StartMenu"
+                Directory="ProgramMenuFolder"
+                Name="OpenZap"
+                Description="IPTV player"
+                Target="[#OpenZapExe]"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="OpenZapIcon" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveUserPrograms" Directory="UserPrograms" On="uninstall" />
+    </Component>
+  </Package>
+</Wix>

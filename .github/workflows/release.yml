@@ -79,11 +79,26 @@ jobs:
           ./scripts/fetch-libmpv-windows.ps1 -Dest $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
           "ASSET=$name.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PACKAGE_DIR=$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # WiX 5 (MIT; later majors ask for a maintenance-fee EULA).
+      - name: Installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          $msi = "openzap-$env:RELEASE_NAME-${{ matrix.target }}.msi"
+          wix build -arch x64 -d Version=$version -d SourceDir=$env:PACKAGE_DIR -o $msi wix/openzap.wxs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "INSTALLER=$msi" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}
-          path: ${{ env.ASSET }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.INSTALLER }}
           if-no-files-found: error
 
   # On a plain runner: the Flatpak container's Python could not set up the

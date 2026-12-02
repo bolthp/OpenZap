@@ -45,8 +45,12 @@ Download a file from the [Releases](../../releases) page.
 
 ### Windows
 
-Unpack the zip and run `openzap.exe` (`libmpv-2.dll` is included).
-The executable is not code-signed, so Windows SmartScreen may warn on first start
+Either run the installer (`.msi`): it installs for the current user only
+(no administrator rights) into `%LOCALAPPDATA%\Programs\OpenZap`, adds a
+Start menu entry and can be removed in **Settings → Apps**; a newer `.msi`
+replaces the installed version. Or unpack the zip anywhere and run
+`openzap.exe` (`libmpv-2.dll` is included). Settings are kept either way.
+Neither is code-signed, so Windows SmartScreen may warn on first start
 (**More info → Run anyway**).
 
 ### Linux: Flatpak
