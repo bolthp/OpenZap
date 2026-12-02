@@ -148,10 +148,16 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       ID), manifest and metainfo pass flatpak-builder-lint (gamepads use the
       conditional `--device-if=all:!has-input-device` + `--device=input`,
       which needs Flathub's org.flatpak.Builder to build), new screenshot
-      with synthetic channels. After the tag is pushed,
-      `scripts/flathub-manifest.sh v0.7.0` writes the manifest (git source
-      at the tag) and cargo-sources.json for the submission PR to
-      flathub/flathub (branch new-pr), made from the user's account.
+      with synthetic channels; `scripts/flathub-manifest.sh vX.Y.Z` writes
+      the git-sourced manifest and cargo-sources.json.
+      BLOCKED by Flathub's generative AI policy (requirements page,
+      2026-12-02): manifests "must not contain AI-generated or AI-assisted
+      content"; AI tools "must not open or automate Flathub submission pull
+      requests, or generate their commit messages, descriptions, review
+      comments, or replies"; AI-generated code in the app must be disclosed
+      and is judged at reviewer discretion. So the submission (manifest,
+      PR text, replies) has to be the author's own work; Claude must not
+      prepare or file it.
 - [ ] Maybe an AppImage as well (no runtime download).
 - [ ] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
