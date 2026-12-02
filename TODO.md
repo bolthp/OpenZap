@@ -143,8 +143,15 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       the playlist and the guide; icon and menu entry are there. `openzap`
       is not a command there (Flatpak only exports `io.github.bolthp.OpenZap`
       / `flatpak run`), as expected.
-- [ ] Publish on Flathub (needs a submission and review; the manifest already
-      builds offline).
+- [ ] Publish on Flathub. Prepared for 0.7.0: repository renamed to
+      bolthp/OpenZap (Flathub derives github.com/bolthp/OpenZap from the app
+      ID), manifest and metainfo pass flatpak-builder-lint (gamepads use the
+      conditional `--device-if=all:!has-input-device` + `--device=input`,
+      which needs Flathub's org.flatpak.Builder to build), new screenshot
+      with synthetic channels. After the tag is pushed,
+      `scripts/flathub-manifest.sh v0.7.0` writes the manifest (git source
+      at the tag) and cargo-sources.json for the submission PR to
+      flathub/flathub (branch new-pr), made from the user's account.
 - [ ] Maybe an AppImage as well (no runtime download).
 - [ ] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,

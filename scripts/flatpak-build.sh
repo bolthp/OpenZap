@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds the Flatpak and a single-file bundle:
 #   scripts/flatpak-build.sh [openzap.flatpak]
-# Needs flatpak and flatpak-builder; the runtime and SDK come from Flathub.
+# Needs flatpak and Flathub's org.flatpak.Builder (its Flatpak understands
+# the manifest's conditional permissions; distribution flatpak-builders may
+# not): flatpak install --user flathub org.flatpak.Builder
 # Build files go to ~/.cache/openzap-flatpak (OPENZAP_FLATPAK_WORK).
 set -euo pipefail
 
@@ -12,7 +14,7 @@ bundle=${1:-$root/openzap.flatpak}
 
 "$root/scripts/flatpak-cargo-sources.sh"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak-builder --user --install-deps-from=flathub --force-clean --ccache \
+flatpak run org.flatpak.Builder --user --install-deps-from=flathub --force-clean --ccache \
     --state-dir="$work/state" --repo="$work/repo" \
     "$work/build" "$root/flatpak/$app.yml"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \

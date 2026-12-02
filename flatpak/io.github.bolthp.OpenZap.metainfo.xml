@@ -28,7 +28,7 @@
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/bolthp/OpenZap/main/docs/screenshot.png</image>
-      <caption>A playlist with its programme guide, dark theme</caption>
+      <caption>A channel playing, with the channel list and the programme guide</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
@@ -40,6 +40,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.7.0" date="2026-12-02">
+      <description>
+        <p>A new look: the Inter font, clear line icons instead of symbols, and four themes in Settings (Dark Modern, Graphite, Mono, Light). On Linux, hardware-decoded video goes straight from the GPU to the screen when the driver allows it, which saves processor time. Windows gets an installer next to the zip. Moving through the channel list with the keys or a gamepad no longer makes a row flicker when a finger or the mouse rests over the list.</p>
+      </description>
+    </release>
     <release version="0.6.3" date="2026-11-27">
       <description>
         <p>Preferred audio and subtitle languages (Settings → Playback, e.g. "ru, en"). The channel list keeps the selected channel steady while moving through it. Fewer channel logos are kept in memory with very long playlists, and logos that failed to load are tried again after the proxy is changed.</p>

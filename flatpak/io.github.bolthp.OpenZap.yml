@@ -17,7 +17,9 @@ finish-args:
   - --socket=pulseaudio
   # OpenGL and hardware video decoding (VA-API).
   - --device=dri
-  # Gamepads (/dev/input; Flatpak 1.15.6 and newer).
+  # Gamepads: /dev/input on Flatpak 1.15.6 and newer; Flatpak 1.17+ grants
+  # all devices instead where the input permission is unknown.
+  - --device-if=all:!has-input-device
   - --device=input
   # Playlists and guides typed in as paths; "Browse…" goes through the
   # file chooser portal and works without this.

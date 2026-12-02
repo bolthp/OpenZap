@@ -4,7 +4,7 @@ Desktop IPTV player for Windows, Linux and macOS: HLS/HTTP streams, M3U playlist
 
 **Status:** early development.
 
-![OpenZap with a public Spanish playlist (iptv-org) and its programme guide, dark theme](docs/screenshot.png)
+![OpenZap playing a channel, with the channel list and the programme guide (Dark Modern theme)](docs/screenshot.png)
 
 <sub>Screenshot: public channels from [iptv-org](https://github.com/iptv-org/iptv) with the
 [iptv-epg.org](https://iptv-epg.org) guide.</sub>
