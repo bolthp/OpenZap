@@ -21,7 +21,7 @@ Desktop IPTV player for Windows, Linux and macOS: HLS/HTTP streams, M3U playlist
   controls slide up over the video
 - Audio track and subtitle switching (with preferred languages), picture size (aspect
   ratio, crop, stretch), always on top
-- Dark, light or system theme
+- Themes: Dark Modern, Graphite, Mono, Light or follow the system
 - Interface scale from 75 to 200 % for small screens or watching from the couch
 - Channel logos (`tvg-logo` from the playlist, otherwise the guide's channel
   icon), cached on disk for a week

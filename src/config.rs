@@ -20,20 +20,33 @@ pub enum Side {
 /// Colour theme of the interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Theme {
-    /// Follow the operating system.
+    /// Follow the operating system (Dark Modern or Light).
     #[default]
     System,
+    /// Dark Modern, VS Code's default dark grey.
     Dark,
+    /// Dark grey with a cool tint.
+    Graphite,
+    /// Dark, nearly without colour.
+    Mono,
     Light,
 }
 
 impl Theme {
-    pub const ALL: [Theme; 3] = [Theme::System, Theme::Dark, Theme::Light];
+    pub const ALL: [Theme; 5] = [
+        Theme::System,
+        Theme::Dark,
+        Theme::Graphite,
+        Theme::Mono,
+        Theme::Light,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Theme::System => "System",
-            Theme::Dark => "Dark",
+            Theme::Dark => "Dark Modern",
+            Theme::Graphite => "Graphite",
+            Theme::Mono => "Mono",
             Theme::Light => "Light",
         }
     }
@@ -42,6 +55,8 @@ impl Theme {
         match self {
             Theme::System => "system",
             Theme::Dark => "dark",
+            Theme::Graphite => "graphite",
+            Theme::Mono => "mono",
             Theme::Light => "light",
         }
     }

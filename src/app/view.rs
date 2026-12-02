@@ -14,9 +14,10 @@ use openzap::timeshift;
 use super::logo::paint_logo;
 use super::palette;
 use super::{
-    Action, App, Focus, InfoMode, QUIT_ICON, StreamState, VOLUME_STEP, drag_window, draw_label,
-    overlay_text, silence_note,
+    Action, App, Focus, InfoMode, StreamState, VOLUME_STEP, drag_window, draw_label, overlay_text,
+    silence_note,
 };
+use crate::icons;
 
 /// How long the bar stays after the mouse stops moving, seconds.
 pub(super) const BAR_IDLE_SECS: f64 = 3.0;
@@ -398,8 +399,11 @@ impl App {
                 ui.colored_label(colors.secondary, group);
             }
             if let Some(archive) = self.archive_of(idx) {
-                ui.colored_label(colors.time, format!("⏪ Archive {} days", archive.days))
-                    .on_hover_text("Past programmes can be watched from the guide (G)");
+                ui.colored_label(
+                    colors.time,
+                    format!("{} Archive {} days", icons::CLOCK_BACK, archive.days),
+                )
+                .on_hover_text("Past programmes can be watched from the guide (G)");
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(egui::RichText::new(clock::local_hm(now)).heading());
@@ -521,13 +525,13 @@ impl App {
     fn playback_controls(&mut self, ui: &mut egui::Ui) {
         let playing = self.playing.is_some();
         let (icon, hint) = if playing {
-            ("⏹", "Stop")
+            (icons::STOP, "Stop")
         } else {
-            ("▶", "Play")
+            (icons::PLAY, "Play")
         };
         let can_play = playing || self.selected.is_some();
         if ui
-            .add_enabled(can_play, egui::Button::new(icon))
+            .add_enabled(can_play, icons::button(icon))
             .on_hover_text(hint)
             .clicked()
         {
@@ -539,15 +543,23 @@ impl App {
         }
         if self.playing.or(self.current).is_some()
             && ui
-                .button("↺")
+                .add(icons::button(icons::ARROW_COUNTER_CLOCKWISE))
                 .on_hover_text("Restart the stream (R)")
                 .clicked()
         {
             self.actions.push(Action::Restart);
         }
         self.timeshift_controls(ui);
-        let mute_icon = if self.muted { "🔇" } else { "🔊" };
-        if ui.button(mute_icon).on_hover_text("Mute (M)").clicked() {
+        let mute_icon = if self.muted {
+            icons::SPEAKER_SLASH
+        } else {
+            icons::SPEAKER_HIGH
+        };
+        if ui
+            .add(icons::button(mute_icon))
+            .on_hover_text("Mute (M)")
+            .clicked()
+        {
             self.actions.push(Action::ToggleMute);
         }
         let slider = ui.add(
@@ -562,12 +574,16 @@ impl App {
             self.pending_save = true;
         }
         if let Some(idx) = self.guide_channel() {
-            let (star, hint) = if self.is_favorite(idx) {
-                ("★", "Remove from favorites")
+            let (on, hint) = if self.is_favorite(idx) {
+                (true, "Remove from favorites")
             } else {
-                ("☆", "Add to favorites")
+                (false, "Add to favorites")
             };
-            if ui.button(star).on_hover_text(hint).clicked() {
+            if ui
+                .add(icons::toggle(on, icons::STAR))
+                .on_hover_text(hint)
+                .clicked()
+            {
                 self.actions.push(Action::ToggleFavorite(idx));
             }
         }
@@ -579,11 +595,11 @@ impl App {
             return;
         };
         let (icon, hint) = if self.paused.is_some() {
-            ("▶", "Resume (Space)")
+            (icons::PLAY, "Resume (Space)")
         } else {
-            ("⏸", "Pause (Space)")
+            (icons::PAUSE, "Pause (Space)")
         };
-        if ui.button(icon).on_hover_text(hint).clicked() {
+        if ui.add(icons::button(icon)).on_hover_text(hint).clicked() {
             self.actions.push(Action::TogglePause);
         }
         if self.archive_of(idx).is_none() {
@@ -591,24 +607,24 @@ impl App {
         }
         let buttons = [
             (
-                "⏮",
+                icons::SKIP_BACK,
                 "Start of the programme; again: the one before (Home)",
                 Action::ProgrammeStart,
             ),
             (
-                "⏪",
+                icons::REWIND,
                 "Back 15 s (←; Shift: 1 min, Ctrl: 10 min)",
                 Action::Seek(-15),
             ),
             (
-                "⏩",
+                icons::FAST_FORWARD,
                 "Forward 15 s (→; Shift: 1 min, Ctrl: 10 min)",
                 Action::Seek(15),
             ),
-            ("⏭", "Next programme", Action::NextProgramme),
+            (icons::SKIP_FORWARD, "Next programme", Action::NextProgramme),
         ];
         for (icon, hint, action) in buttons {
-            if ui.button(icon).on_hover_text(hint).clicked() {
+            if ui.add(icons::button(icon)).on_hover_text(hint).clicked() {
                 self.actions.push(action);
             }
         }
@@ -626,13 +642,17 @@ impl App {
     /// audio (laid out right to left).
     fn view_controls(&mut self, ui: &mut egui::Ui) {
         if ui
-            .button(QUIT_ICON)
+            .add(icons::button(icons::POWER))
             .on_hover_text("Quit (Ctrl+Q)")
             .clicked()
         {
             self.actions.push(Action::Quit);
         }
-        if ui.button("⛶").on_hover_text("Fullscreen (F)").clicked() {
+        if ui
+            .add(icons::button(icons::CORNERS_OUT))
+            .on_hover_text("Fullscreen (F)")
+            .clicked()
+        {
             self.actions.push(Action::ToggleFullscreen);
         }
         let list_shown = if self.fullscreen {
@@ -647,7 +667,7 @@ impl App {
             (false, false) => "Show the channel list (L)",
         };
         if ui
-            .selectable_label(list_shown, "☰")
+            .add(icons::toggle(list_shown, icons::LIST))
             .on_hover_text(list_hint)
             .clicked()
         {
@@ -657,7 +677,7 @@ impl App {
         let pin = ui
             .add_enabled(
                 self.on_top_supported,
-                egui::Button::selectable(pinned, "📌"),
+                icons::toggle(pinned, icons::PUSH_PIN),
             )
             .on_hover_text("Always on top (T)")
             .on_disabled_hover_text(
@@ -669,13 +689,17 @@ impl App {
             self.actions.push(Action::ToggleOnTop);
         }
         if ui
-            .selectable_label(self.schedule.open, "📅")
+            .add(icons::toggle(self.schedule.open, icons::CALENDAR))
             .on_hover_text("Programme guide (G)")
             .clicked()
         {
             self.actions.push(Action::ToggleSchedule);
         }
-        if ui.button("⚙").on_hover_text("Settings").clicked() {
+        if ui
+            .add(icons::button(icons::GEAR))
+            .on_hover_text("Settings")
+            .clicked()
+        {
             self.actions.push(Action::OpenSettings);
         }
         let aspect = self.current_aspect();
@@ -697,7 +721,7 @@ impl App {
                 .find(|t| t.selected)
                 .map_or_else(|| "Subtitles off".to_string(), |t| t.label());
             egui::ComboBox::from_id_salt("subtitles")
-                .selected_text(format!("CC {current}"))
+                .selected_text(format!("{} {current}", icons::SUBTITLES))
                 .width(150.0)
                 .truncate()
                 .show_ui(ui, |ui| {

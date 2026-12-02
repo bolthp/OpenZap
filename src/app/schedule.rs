@@ -156,7 +156,11 @@ impl App {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui.button("✕").on_hover_text("Close (G, Esc)").clicked() {
+                                    if ui
+                                        .add(crate::icons::button(crate::icons::X))
+                                        .on_hover_text("Close (G, Esc)")
+                                        .clicked()
+                                    {
                                         close = true;
                                     }
                                 },
@@ -321,9 +325,9 @@ struct Row {
 /// one is started over.
 fn watch_label(p: &Programme, now: i64) -> &'static str {
     if p.stop <= now {
-        "▶ Watch"
+        "\u{E3D0} Watch"
     } else {
-        "▶ Watch from the start"
+        "\u{E3D0} Watch from the start"
     }
 }
 
@@ -382,7 +386,7 @@ fn schedule_row(ui: &mut egui::Ui, p: &Programme, now: i64, row: Row) -> (egui::
             );
             if row.in_archive {
                 job.append(
-                    "  ▶",
+                    "  \u{E3D0}",
                     0.0,
                     egui::TextFormat::simple(
                         egui::TextStyle::Small.resolve(ui.style()),
@@ -475,8 +479,8 @@ mod tests {
             desc: None,
             category: None,
         };
-        assert_eq!(watch_label(&p, 150), "▶ Watch from the start");
-        assert_eq!(watch_label(&p, 200), "▶ Watch");
+        assert_eq!(watch_label(&p, 150), "\u{E3D0} Watch from the start");
+        assert_eq!(watch_label(&p, 200), "\u{E3D0} Watch");
     }
 
     #[test]

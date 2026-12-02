@@ -11,6 +11,7 @@ use openzap::config::Side;
 use super::logo::paint_logo;
 use super::palette::palette;
 use super::{Action, App, Focus, window_drag_background};
+use crate::icons;
 
 /// Width of the list when it slides in over the video.
 const OVERLAY_WIDTH: f32 = 340.0;
@@ -146,19 +147,23 @@ impl App {
                 ui.spinner().on_hover_text(text);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("⚙").on_hover_text("Settings").clicked() {
+                if ui
+                    .add(icons::button(icons::GEAR))
+                    .on_hover_text("Settings")
+                    .clicked()
+                {
                     self.actions.push(Action::OpenSettings);
                 }
                 let can_reload = self.loading.is_none() && !self.playlist_input.trim().is_empty();
                 if ui
-                    .add_enabled(can_reload, egui::Button::new("🔃"))
+                    .add_enabled(can_reload, icons::button(icons::ARROWS_CLOCKWISE))
                     .on_hover_text("Load the playlist and guide again")
                     .clicked()
                 {
                     self.actions.push(Action::Reload);
                 }
                 if ui
-                    .button("⇄")
+                    .add(icons::button(icons::ARROWS_LEFT_RIGHT))
                     .on_hover_text("Move the list to the other side")
                     .clicked()
                 {
@@ -179,7 +184,10 @@ impl App {
             .changed();
         ui.horizontal(|ui| {
             changed |= ui
-                .toggle_value(&mut self.favorites_only, "★ Favorites")
+                .toggle_value(
+                    &mut self.favorites_only,
+                    format!("{} Favorites", icons::STAR),
+                )
                 .on_hover_text("Show favorites only (right-click a channel to add it)")
                 .changed();
             egui::ComboBox::from_id_salt("group")
@@ -372,7 +380,7 @@ impl App {
         let body = egui::TextStyle::Body.resolve(ui.style());
         let mut x = inner.left();
         if self.is_favorite(idx) {
-            let star = painter.layout_no_wrap("★ ".into(), body.clone(), STAR);
+            let star = painter.layout_no_wrap(format!("{} ", icons::STAR), body.clone(), STAR);
             let width = star.size().x;
             painter.galley(egui::pos2(x, inner.top()), star, STAR);
             x += width;
@@ -408,7 +416,7 @@ impl App {
             );
             painter.line_segment(
                 [egui::pos2(inner.left(), line_y), egui::pos2(end, line_y)],
-                egui::Stroke::new(2.0, time),
+                egui::Stroke::new(2.0, weak),
             );
         }
         response

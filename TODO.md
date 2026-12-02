@@ -30,9 +30,11 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
 
 ## Interface
 
-- [ ] Design pass: own font (e.g. Inter) and an icon font (e.g. Phosphor via
-      `egui-phosphor`) instead of emoji-style symbols, spacing, a custom
-      dark/light palette, hover/press animations.
+- [x] Design pass (VS Code-like, minimal): Inter for text, Phosphor icons
+      (font files in assets/fonts; the egui-phosphor crate lags behind egui),
+      flat icon buttons, themes Dark Modern / Graphite / Mono / Light (bar
+      over the video stays dark). Checked in WSL on all four themes.
+- [ ] Maybe later: hover/press animations (user not sure they want them).
 - [ ] Toolkit question (decided: stay on egui for now). Alternatives looked at:
       Slint (declarative, polished widgets, can render under an OpenGL
       underlay), iced (Elm-style), Tauri/Dioxus (web UI — embedding mpv's

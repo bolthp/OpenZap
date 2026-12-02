@@ -64,6 +64,7 @@ jobs:
           name="openzap-${RELEASE_NAME}-${{ matrix.target }}"
           mkdir "$name"
           cp target/release/openzap LICENSE README.md "$name/"
+          cp assets/fonts/*-LICENSE.txt "$name/"
           tar -czf "$name.tar.gz" "$name"
           echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
 
@@ -74,6 +75,7 @@ jobs:
           $name = "openzap-$env:RELEASE_NAME-${{ matrix.target }}"
           New-Item -ItemType Directory -Path $name | Out-Null
           Copy-Item target/release/openzap.exe, scripts/openzap-debug.bat, LICENSE, README.md $name
+          Copy-Item assets/fonts/*-LICENSE.txt $name
           ./scripts/fetch-libmpv-windows.ps1 -Dest $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
           "ASSET=$name.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

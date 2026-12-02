@@ -106,8 +106,6 @@ struct Zap {
     /// When the run ends unless another switch comes (input time).
     until: f64,
 }
-/// The quit button's label; must be in egui's built-in fonts.
-const QUIT_ICON: &str = "🚪";
 /// How often the system mixer's mute of our stream is read, seconds.
 const SYSTEM_MUTE_CHECK_SECS: f64 = 1.0;
 
@@ -934,7 +932,8 @@ impl App {
     }
 
     pub fn set_context(&mut self, ctx: egui::Context) {
-        palette::install(&ctx);
+        crate::icons::install_fonts(&ctx);
+        palette::install(&ctx, self.config.view.theme);
         // The scale is a setting here (kept between runs); egui's own
         // Ctrl +/- would change it behind the setting's back.
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
@@ -1130,7 +1129,8 @@ impl App {
 
     /// Short archive mark for the channel ("⏪ 7d"), if it has an archive.
     fn archive_badge(&self, idx: usize) -> Option<String> {
-        self.archive_of(idx).map(|a| format!("⏪ {}d", a.days))
+        self.archive_of(idx)
+            .map(|a| format!("{} {}d", crate::icons::CLOCK_BACK, a.days))
     }
 
     /// Plays channel `idx` from the archive at the moment `at`.
@@ -2371,9 +2371,10 @@ impl App {
         if !std::mem::take(&mut self.view_pending) {
             return;
         }
+        palette::install(ctx, self.config.view.theme);
         ctx.set_theme(match self.config.view.theme {
             Theme::System => egui::ThemePreference::System,
-            Theme::Dark => egui::ThemePreference::Dark,
+            Theme::Dark | Theme::Graphite | Theme::Mono => egui::ThemePreference::Dark,
             Theme::Light => egui::ThemePreference::Light,
         });
         // egui multiplies the system's scale (HiDPI) by this factor, so
@@ -2548,13 +2549,13 @@ fn silence_note(
     audio_disabled: bool,
 ) -> Option<&'static str> {
     if muted {
-        Some("🔇 Muted (M)")
+        Some("\u{E45A} Muted (M)")
     } else if system_muted {
-        Some("🔇 Muted in the system mixer (M)")
+        Some("\u{E45A} Muted in the system mixer (M)")
     } else if volume <= 0.0 {
-        Some("🔇 Volume 0%")
+        Some("\u{E45A} Volume 0%")
     } else if audio_disabled {
-        Some("🔇 No sound on this channel")
+        Some("\u{E45A} No sound on this channel")
     } else {
         None
     }
@@ -3054,7 +3055,10 @@ mod tests {
         let mut app = App::new(playlist, epg, vec![]);
         assert!(app.archive_of(0).is_some(), "demo news has an archive");
         assert!(app.archive_of(1).is_none());
-        assert_eq!(app.archive_badge(0).as_deref(), Some("⏪ 1d"));
+        assert_eq!(
+            app.archive_badge(0).as_deref(),
+            Some(format!("{} 1d", crate::icons::CLOCK_BACK).as_str())
+        );
         assert_eq!(app.archive_badge(1), None);
         app.config.archive = false;
         assert!(app.archive_of(0).is_none());
@@ -3774,16 +3778,6 @@ mod tests {
     }
 
     #[test]
-    fn quit_icon_is_in_the_default_fonts() {
-        let ctx = egui::Context::default();
-        ctx.run_ui(egui::RawInput::default(), |_| {})
-            .textures_delta
-            .clear();
-        let font = egui::FontId::proportional(14.0);
-        assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, QUIT_ICON)));
-    }
-
-    #[test]
     fn ctrl_q_quits() {
         let (playlist, epg) = demo_data(0);
         let mut app = App::new(playlist, epg, vec![]);
@@ -4217,21 +4211,30 @@ mod tests {
     #[test]
     fn silence_note_names_the_reason() {
         assert_eq!(silence_note(false, false, 80.0, false), None);
-        assert_eq!(silence_note(true, false, 80.0, false), Some("🔇 Muted (M)"));
+        assert_eq!(
+            silence_note(true, false, 80.0, false),
+            Some("\u{E45A} Muted (M)")
+        );
         assert_eq!(
             silence_note(false, true, 80.0, false),
-            Some("🔇 Muted in the system mixer (M)")
+            Some("\u{E45A} Muted in the system mixer (M)")
         );
-        assert_eq!(silence_note(false, false, 0.0, false), Some("🔇 Volume 0%"));
+        assert_eq!(
+            silence_note(false, false, 0.0, false),
+            Some("\u{E45A} Volume 0%")
+        );
         assert_eq!(
             silence_note(false, false, 80.0, true),
-            Some("🔇 No sound on this channel")
+            Some("\u{E45A} No sound on this channel")
         );
         // Mute is the first thing to undo, then the system mixer's.
-        assert_eq!(silence_note(true, true, 0.0, true), Some("🔇 Muted (M)"));
+        assert_eq!(
+            silence_note(true, true, 0.0, true),
+            Some("\u{E45A} Muted (M)")
+        );
         assert_eq!(
             silence_note(false, true, 0.0, true),
-            Some("🔇 Muted in the system mixer (M)")
+            Some("\u{E45A} Muted in the system mixer (M)")
         );
     }
 

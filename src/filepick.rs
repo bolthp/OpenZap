@@ -270,7 +270,7 @@ impl FileBrowser {
             ui.heading(self.target.title());
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .button("⬆ Up")
+                    .button(format!("{} Up", crate::icons::ARROW_UP))
                     .on_hover_text("Parent folder (Backspace)")
                     .clicked()
                 {
@@ -297,7 +297,11 @@ impl FileBrowser {
                     }
                     Ok(rows) => {
                         for (i, entry) in rows.iter().enumerate() {
-                            let icon = if entry.is_dir { "📁" } else { "📄" };
+                            let icon = if entry.is_dir {
+                                crate::icons::FOLDER
+                            } else {
+                                crate::icons::FILE
+                            };
                             let row = ui.add(
                                 egui::Button::selectable(
                                     i == self.selected,

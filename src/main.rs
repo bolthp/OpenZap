@@ -4,6 +4,7 @@
 mod app;
 mod filepick;
 mod gamepad;
+mod icons;
 mod settings;
 mod video;
 
