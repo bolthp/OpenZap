@@ -131,7 +131,10 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
 - [x] Flatpak on Ubuntu (Wayland) with NVIDIA: video and 4K decoding work.
       The large first download is the Freedesktop runtime, fetched once
       and shared with other Flatpak apps.
-- [ ] Flatpak on Ubuntu: file chooser and icon not reported yet.
+- [x] Flatpak on Ubuntu (2026-12-02): Browse… opens the file chooser for
+      the playlist and the guide; icon and menu entry are there. `openzap`
+      is not a command there (Flatpak only exports `io.github.bolthp.OpenZap`
+      / `flatpak run`), as expected.
 - [ ] Publish on Flathub (needs a submission and review; the manifest already
       builds offline).
 - [ ] Maybe an AppImage as well (no runtime download).
