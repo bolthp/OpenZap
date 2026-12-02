@@ -54,8 +54,9 @@ modules:
       - --disable-tests
       - --without-doxygen
       - --without-x
+    # Its command-line tools only, not the whole /bin.
     cleanup:
-      - /bin
+      - /bin/zvbi-*
       - /sbin
       - /share/locale
     sources:

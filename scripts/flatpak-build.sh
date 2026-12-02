@@ -14,7 +14,9 @@ bundle=${1:-$root/openzap.flatpak}
 
 "$root/scripts/flatpak-cargo-sources.sh"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak run org.flatpak.Builder --user --install-deps-from=flathub --force-clean --ccache \
+# --disable-rofiles-fuse: it only guards modules against overwriting each
+# other's files, and its FUSE mount fails inside the Builder app on WSL.
+flatpak run org.flatpak.Builder --disable-rofiles-fuse --user --install-deps-from=flathub --force-clean --ccache \
     --state-dir="$work/state" --repo="$work/repo" \
     "$work/build" "$root/flatpak/$app.yml"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
