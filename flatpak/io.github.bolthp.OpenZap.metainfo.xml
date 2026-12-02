@@ -23,11 +23,11 @@
     <p>OpenZap does not come with any channels: you need a playlist.</p>
   </description>
   <launchable type="desktop-id">io.github.bolthp.OpenZap.desktop</launchable>
-  <url type="homepage">https://github.com/bolthp/openzap-tv</url>
-  <url type="bugtracker">https://github.com/bolthp/openzap-tv/issues</url>
+  <url type="homepage">https://github.com/bolthp/OpenZap</url>
+  <url type="bugtracker">https://github.com/bolthp/OpenZap/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/bolthp/openzap-tv/main/docs/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/bolthp/OpenZap/main/docs/screenshot.png</image>
       <caption>A playlist with its programme guide, dark theme</caption>
     </screenshot>
   </screenshots>

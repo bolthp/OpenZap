@@ -21,7 +21,7 @@
 
     <Icon Id="OpenZapIcon" SourceFile="assets\icon.ico" />
     <Property Id="ARPPRODUCTICON" Value="OpenZapIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/bolthp/openzap" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/bolthp/OpenZap" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
     <StandardDirectory Id="LocalAppDataFolder">
