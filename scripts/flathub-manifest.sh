@@ -13,7 +13,10 @@ repo=https://github.com/bolthp/OpenZap.git
 tag=${1:?usage: $0 vX.Y.Z [OUT]}
 out=${2:-$root/dist/flathub}
 
-commit=$(git -C "$root" ls-remote "$repo" "refs/tags/$tag^{}" "refs/tags/$tag" | head -n1 | cut -f1)
+# The commit the tag points to: the peeled entry (^{}) for annotated tags.
+refs=$(git -C "$root" ls-remote "$repo" "refs/tags/$tag" "refs/tags/$tag^{}")
+commit=$(printf '%s\n' "$refs" | awk '$2 ~ /\^\{\}$/ {print $1}')
+[ -n "$commit" ] || commit=$(printf '%s\n' "$refs" | head -n1 | cut -f1)
 [ -n "$commit" ] || { echo "tag $tag is not on $repo (push it first)" >&2; exit 1; }
 local_commit=$(git -C "$root" rev-parse "$tag^{commit}")
 [ "$commit" = "$local_commit" ] || { echo "tag $tag differs locally ($local_commit) and on GitHub ($commit)" >&2; exit 1; }
