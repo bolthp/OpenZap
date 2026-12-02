@@ -428,6 +428,9 @@ pub struct App {
     list_drawn: Option<(f32, f32)>,
     /// The channel list was on screen last frame.
     list_was_shown: bool,
+    /// Row hover highlight is off: the list scrolled under a still pointer
+    /// (keys, gamepad). A touch on the Deck leaves the pointer there.
+    hover_muted: bool,
     /// The theme and interface scale still need to be sent to egui.
     view_pending: bool,
     /// The window is fullscreen (as of the start of this frame).
@@ -576,6 +579,7 @@ impl App {
             scroll_to: None,
             scroll_trace: 0,
             list_drawn: None,
+            hover_muted: false,
             list_was_shown: false,
             view_pending: true,
             on_top_applied: None,

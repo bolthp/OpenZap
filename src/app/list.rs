@@ -218,6 +218,7 @@ impl App {
             + ui.text_style_height(&egui::TextStyle::Small)
             + 14.0;
         let mut scroll = egui::ScrollArea::vertical().auto_shrink(false);
+        let mut scrolled = false;
         // Keep the channel switched to with the keyboard in view. The list
         // height drawn last frame is egui's own; the space left here is
         // only an estimate (used until the list has been drawn once).
@@ -237,7 +238,12 @@ impl App {
             ));
             self.scroll_trace = SCROLL_TRACE_FRAMES;
             scroll = scroll.vertical_scroll_offset(offset);
+            scrolled = true;
         }
+
+        let pointer_active =
+            ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed());
+        self.hover_muted = hover_muted(self.hover_muted, scrolled, pointer_active);
 
         let mut clicked = None;
         let mut play = None;
@@ -306,7 +312,7 @@ impl App {
             let dim = c.gamma_multiply(0.85);
             (visuals.selection.bg_fill, c, dim, dim)
         } else {
-            let fill = if response.hovered() {
+            let fill = if response.hovered() && !self.hover_muted {
                 visuals.widgets.hovered.weak_bg_fill
             } else {
                 egui::Color32::TRANSPARENT
@@ -409,6 +415,13 @@ impl App {
     }
 }
 
+/// Whether row hover highlights stay off. Rows sliding under a still pointer
+/// would light up one after another; the pointer moving or pressing brings
+/// them back.
+fn hover_muted(muted: bool, list_scrolled: bool, pointer_active: bool) -> bool {
+    !pointer_active && (muted || list_scrolled)
+}
+
 /// Scroll offset that puts row `pos` in the middle of a `viewport` high
 /// list, clamped to the list's ends. Past the end egui would draw one frame
 /// too far and then snap back, which shows up as flicker near the bottom.
@@ -449,6 +462,16 @@ mod tests {
         assert_eq!(at(95), max);
         // A list shorter than the viewport never scrolls.
         assert_eq!(centered_offset(5, 6, 40.0, 50.0, 500.0), 0.0);
+    }
+
+    #[test]
+    fn hover_is_muted_while_keys_scroll_under_a_still_pointer() {
+        assert!(!hover_muted(false, false, false));
+        assert!(hover_muted(false, true, false));
+        // Stays off after the scroll until the pointer does something.
+        assert!(hover_muted(true, false, false));
+        assert!(!hover_muted(true, false, true));
+        assert!(!hover_muted(true, true, true));
     }
 
     #[test]

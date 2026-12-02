@@ -113,7 +113,11 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       of the Deck setup (Game Mode, 75 %, list on the right opened with A,
       D-pad down). The centring now uses the list height egui drew last
       frame instead of an estimate; `--debug` logs the scroll values
-      ("list scroll:"). Needs a Deck check plus that log.
+      ("list scroll:"). Cause found on 0.6.3 (Deck, 2026-12-02): a finger
+      tap leaves the (hidden) pointer over the list, and rows moved there by
+      the keys flicker; with the pointer moved off the list all is fine. Fix:
+      no row hover highlight after a key scroll until the pointer moves or
+      presses. Needs a Deck check.
 - [x] Settings dialog with a gamepad (0.6.0, Deck): D-pad moves between
       fields, A toggles/opens, B cancels, the focus outline is visible.
 - [x] Interface scale (settings, `Ctrl` + `+`/`-`/`0`, 75–200 %) works on
