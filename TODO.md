@@ -54,8 +54,9 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
 
 - [x] Preferred audio and subtitle languages (settings → Playback, e.g.
       `ru, en`; `ru` also finds `rus`, `de` finds `ger`/`deu`). Checked with
-      libmpv on a synthetic TS with `eng` + `deu` audio; not yet tried with a
-      real provider or on the Deck.
+      libmpv on a synthetic TS with `eng` + `deu` audio; checked by hand
+      with 0.7.0 (2026-12-03): the default audio and subtitle languages
+      are picked.
 - [ ] Possibly: deinterlacing.
 
 ## Network
@@ -170,7 +171,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       (fixed `UpgradeCode`). Settings stay in %APPDATA%. 0.7.0 MSI
       installed on Windows (2026-12-03): SmartScreen warned (unsigned: "More
       info" → "Run anyway"), then a quiet install with no questions, Start
-      menu entry with icon ("Recently added"). Not tried yet: upgrade over
-      an older version, uninstall. Later: a winget manifest; code signing
+      menu entry with icon ("Recently added"). Uninstall from Settings →
+      Apps works; installing again showed no SmartScreen warning. Not tried
+      yet: upgrade over an older version (0.7.0 is the first MSI). Later: a winget manifest; code signing
       would stop SmartScreen warnings but costs money.
 - [ ] macOS build, once someone can test it.
