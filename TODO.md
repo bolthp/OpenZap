@@ -182,7 +182,7 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       PR text, replies) has to be the author's own work; Claude must not
       prepare or file it.
 - [ ] Maybe an AppImage as well (no runtime download).
-- [ ] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
+- [x] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
       the debug log next to the exe stays writable), Start menu entry,
       uninstall from Settings → Apps, a newer MSI replaces the old one
@@ -190,7 +190,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       installed on Windows (2026-12-03): SmartScreen warned (unsigned: "More
       info" → "Run anyway"), then a quiet install with no questions, Start
       menu entry with icon ("Recently added"). Uninstall from Settings →
-      Apps works; installing again showed no SmartScreen warning. Not tried
-      yet: upgrade over an older version (0.7.0 is the first MSI). Later: a winget manifest; code signing
+      Apps works; installing again showed no SmartScreen warning. Upgrade
+      0.7.0 → 0.7.1 MSI (2026-12-03): one entry with the new version, new
+      icon in the Start menu, settings kept. Later: a winget manifest; code signing
       would stop SmartScreen warnings but costs money.
 - [ ] macOS build, once someone can test it.
