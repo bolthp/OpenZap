@@ -60,14 +60,51 @@ pub fn button(icon: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(icon).size(17.0)).frame_when_inactive(false)
 }
 
-/// An icon button that stays highlighted while `on`.
+/// An icon button that stays highlighted while `on`. egui draws no frame
+/// for a selected button whose frame is hidden while inactive, so it is
+/// kept for `on`.
 pub fn toggle(on: bool, icon: &str) -> egui::Button<'_> {
-    button(icon).selected(on)
+    button(icon).selected(on).frame_when_inactive(on)
+}
+
+/// A toggle whose icon is drawn in `color` while `on`, for states that must
+/// stand out (sound off).
+pub fn toggle_colored(on: bool, icon: &str, color: egui::Color32) -> egui::Button<'_> {
+    let mut text = egui::RichText::new(icon).size(17.0);
+    if on {
+        text = text.color(color);
+    }
+    egui::Button::new(text).frame_when_inactive(on).selected(on)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The button draws a visible background (not hovered).
+    fn has_background(button: egui::Button<'_>) -> bool {
+        let ctx = ctx();
+        // run_ui may call the closure more than once: take it out once.
+        let mut button = Some(button);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            if let Some(b) = button.take() {
+                ui.add(b);
+            }
+        });
+        out.textures_delta.clear();
+        out.shapes
+            .iter()
+            .any(|c| matches!(&c.shape, egui::Shape::Rect(r) if r.fill.a() > 0))
+    }
+
+    #[test]
+    fn toggles_that_are_on_show_a_background() {
+        assert!(has_background(toggle(true, STAR)));
+        assert!(!has_background(toggle(false, STAR)));
+        let warn = egui::Color32::YELLOW;
+        assert!(has_background(toggle_colored(true, SPEAKER_SLASH, warn)));
+        assert!(!has_background(toggle_colored(false, SPEAKER_HIGH, warn)));
+    }
 
     fn ctx() -> egui::Context {
         let ctx = egui::Context::default();

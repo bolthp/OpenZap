@@ -548,18 +548,32 @@ impl App {
         } else {
             icons::SPEAKER_HIGH
         };
+        let warn = ui.visuals().warn_fg_color;
         if ui
-            .add(icons::button(mute_icon))
-            .on_hover_text("Mute (M)")
+            .add(icons::toggle_colored(self.muted, mute_icon, warn))
+            .on_hover_text(if self.muted {
+                "Sound is off: click or M to turn it on"
+            } else {
+                "Mute (M)"
+            })
             .clicked()
         {
             self.actions.push(Action::ToggleMute);
         }
-        let slider = ui.add(
-            egui::Slider::new(&mut self.volume, 0.0..=100.0)
-                .show_value(false)
-                .trailing_fill(true),
-        );
+        let muted = self.muted;
+        let slider = ui
+            .scope(|ui| {
+                // Faded while the sound is off.
+                if muted {
+                    ui.multiply_opacity(0.35);
+                }
+                ui.add(
+                    egui::Slider::new(&mut self.volume, 0.0..=100.0)
+                        .show_value(false)
+                        .trailing_fill(true),
+                )
+            })
+            .inner;
         if slider.changed() {
             self.pending_volume = true;
         }

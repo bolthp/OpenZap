@@ -78,12 +78,18 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       could be changed without knowing it (log: channel PIN at 3.7 s,
       settings changed at 32.9 s). Fixed: only the PIN entered in the
       settings (or a newly set one) opens them. Checked in WSL: Film opened
-      with the PIN, the settings page still asked for it. To retest on
-      Windows.
+      with the PIN, the settings page still asked for it.
+      Windows (2026-12-03): works; the settings locked again after a while.
 - [ ] Picture-in-picture (second player instance) — later.
 
 ## Interface
 
+- [x] Toggle buttons show when they are on (2026-12-03, Windows report):
+      since the own look (Phosphor icons, 0.7.0) the list, on-top and guide
+      buttons switched but never looked pressed (egui draws no frame for a
+      selected button whose frame is hidden while inactive). Mute was hard
+      to see too: now its button is highlighted with a yellow icon and the
+      volume slider fades while the sound is off. Checked in WSL.
 - [x] Design pass (VS Code-like, minimal): Inter for text, Phosphor icons
       (font files in assets/fonts; the egui-phosphor crate lags behind egui),
       flat icon buttons, themes Dark Modern / Graphite / Mono / Light (bar
