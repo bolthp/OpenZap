@@ -69,6 +69,7 @@ impl App {
     pub(super) fn channel_panel(&mut self, ui: &mut egui::Ui, now: i64) {
         window_drag_background(ui, self.fullscreen);
         self.list_header(ui);
+        self.provider_picker(ui);
         for notice in &self.notices {
             ui.colored_label(ui.visuals().error_fg_color, notice);
         }
@@ -188,6 +189,29 @@ impl App {
             });
         });
         ui.add_space(2.0);
+    }
+
+    /// With more than one provider: which one is shown.
+    fn provider_picker(&mut self, ui: &mut egui::Ui) {
+        if self.config.providers.len() < 2 {
+            return;
+        }
+        let labels = self.config.provider_labels();
+        let active = self.config.active;
+        egui::ComboBox::from_id_salt("provider")
+            .selected_text(labels.get(active).map_or("", String::as_str))
+            .width(ui.available_width())
+            .truncate()
+            .show_ui(ui, |ui| {
+                for (i, label) in labels.iter().enumerate() {
+                    if ui.selectable_label(i == active, label).clicked() && i != active {
+                        self.actions.push(Action::SwitchProvider(i));
+                    }
+                }
+            })
+            .response
+            .on_hover_text("Provider (add more in the settings)");
+        ui.add_space(4.0);
     }
 
     fn list_filters(&mut self, ui: &mut egui::Ui) {

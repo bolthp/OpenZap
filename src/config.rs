@@ -170,6 +170,57 @@ fn parse_bool(v: &str) -> Option<bool> {
 /// Largest guide time shift for a channel, minutes.
 pub const MAX_SHIFT_MIN: i64 = 24 * 60;
 
+/// One provider (a playlist with its guide) and what belongs to it.
+/// The active provider's data lives in `Config`'s own fields, where the
+/// rest of the app reads it; the others are kept here until switched to.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Profile {
+    /// As the user named it (empty: named after the playlist).
+    pub name: String,
+    pub playlist: Option<String>,
+    pub epg: Option<String>,
+    pub favorites: BTreeSet<String>,
+    pub last_channel: Option<String>,
+    pub channel_aspect: BTreeMap<String, AspectMode>,
+    pub channel_deinterlace: BTreeMap<String, Deinterlace>,
+    pub channel_shift: BTreeMap<String, i64>,
+    pub locked_groups: BTreeSet<String>,
+    pub locked_channels: BTreeSet<String>,
+}
+
+impl Profile {
+    /// The name shown for it: its own, else the playlist's file or host name.
+    pub fn label(&self) -> String {
+        if !self.name.trim().is_empty() {
+            return self.name.trim().to_string();
+        }
+        self.playlist
+            .as_deref()
+            .map(source_label)
+            .unwrap_or_else(|| "No playlist".to_string())
+    }
+}
+
+/// A short name for a playlist source: the host of a URL (never its path,
+/// which may hold an access key), else the file name.
+pub fn source_label(source: &str) -> String {
+    let source = source.trim();
+    if let Some((_, rest)) = source.split_once("://") {
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        // Drop "user:password@".
+        let host = authority.rsplit('@').next().unwrap_or_default();
+        return if host.is_empty() {
+            "Playlist".into()
+        } else {
+            host.to_string()
+        };
+    }
+    Path::new(source)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| source.to_string())
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     /// Playlist path or URL used last time.
@@ -203,6 +254,11 @@ pub struct Config {
     /// Proxy server as typed in the settings (see `proxy::ProxyUrl`);
     /// may contain a password.
     pub proxy: Option<String>,
+    /// All providers, in the order shown. The entry at `active` only keeps
+    /// its name: its data is in the fields above (`playlist`, `favorites`,
+    /// `channel_*`, the parental locks …).
+    pub providers: Vec<Profile>,
+    pub active: usize,
 }
 
 impl Default for Config {
@@ -226,11 +282,99 @@ impl Default for Config {
             channel_shift: BTreeMap::new(),
             parental: Parental::default(),
             proxy: None,
+            providers: vec![Profile::default()],
+            active: 0,
         }
     }
 }
 
 impl Config {
+    /// The active provider's data, taken from the fields.
+    fn active_profile(&self) -> Profile {
+        Profile {
+            name: self
+                .providers
+                .get(self.active)
+                .map(|p| p.name.clone())
+                .unwrap_or_default(),
+            playlist: self.playlist.clone(),
+            epg: self.epg.clone(),
+            favorites: self.favorites.clone(),
+            last_channel: self.last_channel.clone(),
+            channel_aspect: self.channel_aspect.clone(),
+            channel_deinterlace: self.channel_deinterlace.clone(),
+            channel_shift: self.channel_shift.clone(),
+            locked_groups: self.parental.locked_groups.clone(),
+            locked_channels: self.parental.locked_channels.clone(),
+        }
+    }
+
+    /// Moves a provider's data into the fields; its entry keeps the name.
+    fn load_profile(&mut self, profile: Profile) {
+        self.playlist = profile.playlist;
+        self.epg = profile.epg;
+        self.favorites = profile.favorites;
+        self.last_channel = profile.last_channel;
+        self.channel_aspect = profile.channel_aspect;
+        self.channel_deinterlace = profile.channel_deinterlace;
+        self.channel_shift = profile.channel_shift;
+        self.parental.locked_groups = profile.locked_groups;
+        self.parental.locked_channels = profile.locked_channels;
+    }
+
+    /// Every provider with its data, the active one included.
+    pub fn profiles(&self) -> Vec<Profile> {
+        (0..self.providers.len())
+            .map(|i| {
+                if i == self.active {
+                    self.active_profile()
+                } else {
+                    self.providers[i].clone()
+                }
+            })
+            .collect()
+    }
+
+    /// Replaces all providers and makes `active` the one in use. An empty
+    /// list leaves one provider without a playlist.
+    pub fn set_profiles(&mut self, mut profiles: Vec<Profile>, active: usize) {
+        if profiles.is_empty() {
+            profiles.push(Profile::default());
+        }
+        let active = active.min(profiles.len() - 1);
+        let data = std::mem::take(&mut profiles[active]);
+        profiles[active].name = data.name.clone();
+        self.providers = profiles;
+        self.active = active;
+        self.load_profile(data);
+    }
+
+    /// Switches to another provider; false if there is no such one or it
+    /// is the active one already.
+    pub fn switch_provider(&mut self, idx: usize) -> bool {
+        if idx == self.active || idx >= self.providers.len() {
+            return false;
+        }
+        let profiles = self.profiles();
+        self.set_profiles(profiles, idx);
+        true
+    }
+
+    /// Names to show for the providers, in order.
+    pub fn provider_labels(&self) -> Vec<String> {
+        self.profiles().iter().map(Profile::label).collect()
+    }
+
+    /// The playlists and guides of all providers, so that their saved
+    /// copies are kept.
+    pub fn all_sources(&self) -> Vec<String> {
+        self.profiles()
+            .into_iter()
+            .flat_map(|p| [p.playlist, p.epg])
+            .flatten()
+            .collect()
+    }
+
     /// The picture size for the channel with this key.
     pub fn aspect_for(&self, channel_key: &str) -> AspectMode {
         self.channel_aspect
@@ -269,6 +413,11 @@ impl Config {
     /// Lenient: unknown keys, comments and malformed lines are ignored.
     pub fn parse(text: &str) -> Self {
         let mut cfg = Config::default();
+        // Provider keys go to the provider of the last `provider=` line; a
+        // file without one (older versions) has a single provider.
+        let mut profiles = vec![Profile::default()];
+        let mut named = false;
+        let mut active = 0;
         // Notepad and PowerShell may save UTF-8 with a byte-order mark.
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         for line in text.lines() {
@@ -281,13 +430,34 @@ impl Config {
             };
             let value = value.trim();
             match key.trim() {
-                "playlist" if !value.is_empty() => cfg.playlist = Some(value.to_string()),
-                "epg" if !value.is_empty() => cfg.epg = Some(value.to_string()),
+                "provider" => {
+                    let fresh = Profile {
+                        name: value.to_string(),
+                        ..Profile::default()
+                    };
+                    if !named && profiles == [Profile::default()] {
+                        profiles[0] = fresh;
+                    } else {
+                        profiles.push(fresh);
+                    }
+                    named = true;
+                }
+                "active_provider" => {
+                    if let Ok(i) = value.parse() {
+                        active = i;
+                    }
+                }
+                "playlist" if !value.is_empty() => {
+                    last(&mut profiles).playlist = Some(value.to_string());
+                }
+                "epg" if !value.is_empty() => last(&mut profiles).epg = Some(value.to_string()),
                 "proxy" if !value.is_empty() => cfg.proxy = Some(value.to_string()),
                 "favorite" if !value.is_empty() => {
-                    cfg.favorites.insert(value.to_string());
+                    last(&mut profiles).favorites.insert(value.to_string());
                 }
-                "last_channel" if !value.is_empty() => cfg.last_channel = Some(value.to_string()),
+                "last_channel" if !value.is_empty() => {
+                    last(&mut profiles).last_channel = Some(value.to_string());
+                }
                 "resume_last" => cfg.resume_last = matches!(value, "yes" | "true" | "1"),
                 "archive" => {
                     if let Some(v) = parse_bool(value) {
@@ -338,9 +508,12 @@ impl Config {
                     if let Some((mode, key)) = value.split_once(' ')
                         && let Some(&mode) =
                             AspectMode::ALL.iter().find(|&&m| aspect_key(m) == mode)
+                        && mode != AspectMode::Auto
                         && !key.trim().is_empty()
                     {
-                        cfg.set_aspect_for(key.trim(), mode);
+                        last(&mut profiles)
+                            .channel_aspect
+                            .insert(key.trim().to_string(), mode);
                     }
                 }
                 // Inserted directly: `deinterlace` may come later in the file.
@@ -349,7 +522,9 @@ impl Config {
                         && let Some(mode) = Deinterlace::from_key(mode)
                         && !key.trim().is_empty()
                     {
-                        cfg.channel_deinterlace.insert(key.trim().to_string(), mode);
+                        last(&mut profiles)
+                            .channel_deinterlace
+                            .insert(key.trim().to_string(), mode);
                     }
                 }
                 // "<minutes> <channel key>", like `channel_aspect`.
@@ -358,7 +533,7 @@ impl Config {
                         && let Ok(minutes) = minutes.parse::<i64>()
                         && !key.trim().is_empty()
                     {
-                        cfg.channel_shift.insert(
+                        last(&mut profiles).channel_shift.insert(
                             key.trim().to_string(),
                             minutes.clamp(-MAX_SHIFT_MIN, MAX_SHIFT_MIN),
                         );
@@ -366,10 +541,12 @@ impl Config {
                 }
                 "pin_hash" if !value.is_empty() => cfg.parental.pin_hash = Some(value.to_string()),
                 "locked_group" if !value.is_empty() => {
-                    cfg.parental.locked_groups.insert(value.to_string());
+                    last(&mut profiles).locked_groups.insert(value.to_string());
                 }
                 "locked_channel" if !value.is_empty() => {
-                    cfg.parental.locked_channels.insert(value.to_string());
+                    last(&mut profiles)
+                        .locked_channels
+                        .insert(value.to_string());
                 }
                 "theme" => {
                     if let Some(&t) = Theme::ALL.iter().find(|t| t.key() == value) {
@@ -401,6 +578,7 @@ impl Config {
                 _ => {}
             }
         }
+        cfg.set_profiles(profiles, active);
         cfg
     }
 
@@ -408,12 +586,6 @@ impl Config {
         let mut out = String::from("# OpenZap settings\n");
         // Values are single-line by construction; strip newlines defensively.
         let one_line = |s: &str| s.replace(['\r', '\n'], "");
-        if let Some(p) = &self.playlist {
-            out.push_str(&format!("playlist={}\n", one_line(p)));
-        }
-        if let Some(e) = &self.epg {
-            out.push_str(&format!("epg={}\n", one_line(e)));
-        }
         if let Some(p) = &self.proxy {
             out.push_str(&format!("proxy={}\n", one_line(p)));
         }
@@ -455,37 +627,20 @@ impl Config {
         ));
         out.push_str(&format!("theme={}\n", self.view.theme.key()));
         out.push_str(&format!("scale={}\n", self.view.scale_percent));
-        if let Some(c) = &self.last_channel {
-            out.push_str(&format!("last_channel={}\n", one_line(c)));
-        }
-        for key in &self.favorites {
-            out.push_str(&format!("favorite={}\n", one_line(key)));
-        }
-        for (key, minutes) in &self.channel_shift {
-            out.push_str(&format!("channel_shift={minutes} {}\n", one_line(key)));
-        }
         if let Some(hash) = &self.parental.pin_hash {
             out.push_str(&format!("pin_hash={}\n", one_line(hash)));
         }
-        for group in &self.parental.locked_groups {
-            out.push_str(&format!("locked_group={}\n", one_line(group)));
+        let profiles = self.profiles();
+        // A single unnamed provider is written as older versions did.
+        let blocks = profiles.len() > 1 || !profiles[0].name.is_empty();
+        if blocks {
+            out.push_str(&format!("active_provider={}\n", self.active));
         }
-        for key in &self.parental.locked_channels {
-            out.push_str(&format!("locked_channel={}\n", one_line(key)));
-        }
-        for (key, mode) in &self.channel_deinterlace {
-            out.push_str(&format!(
-                "channel_deinterlace={} {}\n",
-                mode.key(),
-                one_line(key)
-            ));
-        }
-        for (key, mode) in &self.channel_aspect {
-            out.push_str(&format!(
-                "channel_aspect={} {}\n",
-                aspect_key(*mode),
-                one_line(key)
-            ));
+        for profile in &profiles {
+            if blocks {
+                out.push_str(&format!("\nprovider={}\n", one_line(&profile.name)));
+            }
+            write_profile(&mut out, profile);
         }
         out
     }
@@ -502,6 +657,51 @@ impl Config {
             std::fs::create_dir_all(dir)?;
         }
         crate::cache::create_private(path)?.write_all(self.serialize().as_bytes())
+    }
+}
+
+/// The provider whose lines are being read.
+fn last(profiles: &mut [Profile]) -> &mut Profile {
+    profiles.last_mut().expect("there is always a provider")
+}
+
+/// A provider's lines (without its `provider=` line).
+fn write_profile(out: &mut String, profile: &Profile) {
+    let one_line = |s: &str| s.replace(['\r', '\n'], "");
+    if let Some(p) = &profile.playlist {
+        out.push_str(&format!("playlist={}\n", one_line(p)));
+    }
+    if let Some(e) = &profile.epg {
+        out.push_str(&format!("epg={}\n", one_line(e)));
+    }
+    if let Some(c) = &profile.last_channel {
+        out.push_str(&format!("last_channel={}\n", one_line(c)));
+    }
+    for key in &profile.favorites {
+        out.push_str(&format!("favorite={}\n", one_line(key)));
+    }
+    for (key, minutes) in &profile.channel_shift {
+        out.push_str(&format!("channel_shift={minutes} {}\n", one_line(key)));
+    }
+    for group in &profile.locked_groups {
+        out.push_str(&format!("locked_group={}\n", one_line(group)));
+    }
+    for key in &profile.locked_channels {
+        out.push_str(&format!("locked_channel={}\n", one_line(key)));
+    }
+    for (key, mode) in &profile.channel_deinterlace {
+        out.push_str(&format!(
+            "channel_deinterlace={} {}\n",
+            mode.key(),
+            one_line(key)
+        ));
+    }
+    for (key, mode) in &profile.channel_aspect {
+        out.push_str(&format!(
+            "channel_aspect={} {}\n",
+            aspect_key(*mode),
+            one_line(key)
+        ));
     }
 }
 
@@ -632,8 +832,97 @@ mod tests {
             },
             channel_shift: [("Sport = One HD".to_string(), -65)].into(),
             proxy: Some("socks5://user:fakepass@proxy.example.com:1080".into()),
+            providers: vec![Profile::default()],
+            active: 0,
         };
         assert_eq!(Config::parse(&cfg.serialize()), cfg);
+    }
+
+    /// Two providers, the second active, with data of their own.
+    fn two_providers() -> Config {
+        let mut cfg = Config::parse(
+            "playlist=http://a.example.com/list.m3u?key=fakekey\n\
+             favorite=news.example\nlast_channel=news.example\nvolume=30\n",
+        );
+        let mut profiles = cfg.profiles();
+        profiles[0].name = "Provider A".into();
+        profiles.push(Profile {
+            name: "Home".into(),
+            playlist: Some("/media/home.m3u".into()),
+            favorites: ["film.example".to_string()].into(),
+            channel_shift: [("film.example".to_string(), 60)].into(),
+            locked_groups: ["Adult".to_string()].into(),
+            ..Profile::default()
+        });
+        cfg.set_profiles(profiles, 1);
+        cfg
+    }
+
+    #[test]
+    fn an_old_file_is_one_provider() {
+        let cfg = Config::parse("playlist=/data/list.m3u\nfavorite=a\n");
+        assert_eq!(cfg.providers.len(), 1);
+        assert_eq!(cfg.provider_labels(), ["list.m3u"]);
+        // And it is written as before.
+        assert!(!cfg.serialize().contains("provider"));
+    }
+
+    #[test]
+    fn providers_keep_their_own_channels_data() {
+        let mut cfg = two_providers();
+        assert_eq!(cfg.playlist.as_deref(), Some("/media/home.m3u"));
+        assert!(cfg.favorites.contains("film.example"));
+        assert!(cfg.parental.locked_groups.contains("Adult"));
+        assert_eq!(cfg.provider_labels(), ["Provider A", "Home"]);
+
+        let text = cfg.serialize();
+        let back = Config::parse(&text);
+        assert_eq!(back, cfg, "{text}");
+        assert_eq!(back.volume, 30.0, "global settings stay global");
+
+        cfg.favorites.insert("sport.example".into());
+        assert!(cfg.switch_provider(0));
+        assert!(!cfg.switch_provider(0), "already active");
+        assert!(!cfg.switch_provider(7));
+        assert_eq!(
+            cfg.playlist.as_deref(),
+            Some("http://a.example.com/list.m3u?key=fakekey")
+        );
+        assert_eq!(cfg.last_channel.as_deref(), Some("news.example"));
+        assert_eq!(cfg.favorites, ["news.example".to_string()].into());
+        assert!(cfg.parental.locked_groups.is_empty());
+        assert!(cfg.channel_shift.is_empty());
+
+        cfg.switch_provider(1);
+        assert_eq!(cfg.favorites.len(), 2, "changes made while active are kept");
+        assert_eq!(cfg.channel_shift.get("film.example"), Some(&60));
+        assert_eq!(cfg.all_sources().len(), 2);
+    }
+
+    #[test]
+    fn provider_lines_are_read_leniently() {
+        // An out-of-range active provider falls back to the last one; a
+        // name may be empty.
+        let cfg = Config::parse(
+            "active_provider=9\nprovider=One\nplaylist=/a.m3u\nprovider=\nplaylist=/b.m3u\n",
+        );
+        assert_eq!(cfg.active, 1);
+        assert_eq!(cfg.playlist.as_deref(), Some("/b.m3u"));
+        assert_eq!(cfg.provider_labels(), ["One", "b.m3u"]);
+        let mut empty = Config::default();
+        empty.set_profiles(vec![], 3);
+        assert_eq!((empty.providers.len(), empty.active), (1, 0));
+    }
+
+    #[test]
+    fn source_labels_never_show_a_key() {
+        assert_eq!(
+            source_label("http://user:fakepass@tv.example.com:8080/get.php?key=fakekey"),
+            "tv.example.com:8080"
+        );
+        assert_eq!(source_label("/home/me/TV/list.m3u"), "list.m3u");
+        assert!(source_label("C:\\TV\\list.m3u").ends_with("list.m3u"));
+        assert_eq!(Profile::default().label(), "No playlist");
     }
 
     #[test]

@@ -14,6 +14,8 @@ Desktop IPTV player for Windows, Linux and macOS: HLS/HTTP streams, M3U playlist
 - Open an M3U playlist and an optional XMLTV guide from a file or an HTTP(S) URL (`.gz` is supported)
 - Downloaded playlists and guides are saved: update them on every start, once
   a day or only on demand; the saved copy is used when the server is down
+- Several providers (playlists with their guides), switched above the channel
+  list; each keeps its own favorites, last channel and channel settings
 - Search, filter by group, favorites
 - Parental control: a PIN for chosen groups and channels
 - "On air now" and "next" for every channel
@@ -117,6 +119,12 @@ On first start the **Settings** dialog opens: enter the playlist (a URL, or
 a file chosen with **Browse…**) and, optionally, the programme guide. Settings also hold
 how often to update them, hardware decoding, deinterlacing, the network buffer, preferred audio and
 subtitle languages (e.g. `ru, en`) and whether to resume the last channel on start.
+
+For more than one provider (another playlist with its guide), add it with
+**+** next to **Provider** in the settings and give it a name; **Save** shows
+the provider chosen there. A list above the channels then switches between
+them; each keeps its own favorites, last channel, locks and per-channel
+picture, deinterlacing and guide shift. Saved copies make switching quick.
 
 The channel list appears as soon as the playlist is read; a big guide keeps
 loading in the background. By default the playlist is downloaded on every

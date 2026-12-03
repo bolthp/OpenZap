@@ -24,6 +24,7 @@ pub const LOCK: &str = "\u{E2FA}";
 pub const LOCK_OPEN: &str = "\u{E306}";
 pub const PAUSE: &str = "\u{E39E}";
 pub const PLAY: &str = "\u{E3D0}";
+pub const PLUS: &str = "\u{E3D4}";
 pub const POWER: &str = "\u{E3DA}";
 pub const PUSH_PIN: &str = "\u{E3E2}";
 pub const REWIND: &str = "\u{E6A8}";
@@ -34,6 +35,7 @@ pub const SPEAKER_SLASH: &str = "\u{E45A}";
 pub const STAR: &str = "\u{E46A}";
 pub const STOP: &str = "\u{E46C}";
 pub const SUBTITLES: &str = "\u{E1A8}";
+pub const TRASH: &str = "\u{E4A6}";
 pub const X: &str = "\u{E4F6}";
 
 /// Adds Inter in front of egui's fonts and Phosphor right behind it. Not
@@ -97,6 +99,7 @@ mod tests {
             LOCK_OPEN,
             PAUSE,
             PLAY,
+            PLUS,
             POWER,
             PUSH_PIN,
             REWIND,
@@ -107,6 +110,7 @@ mod tests {
             STAR,
             STOP,
             SUBTITLES,
+            TRASH,
             X,
         ] {
             assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, icon)), "{icon:?}");

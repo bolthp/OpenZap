@@ -33,8 +33,19 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       answer. Timeshift keys (Space, arrows, Home, End) not yet tried on
       Windows. Xtream Codes (`/timeshift/<user>/<pass>/<min>/<Y-m-d:H-M>/<id>`)
       is not supported yet: the server's time zone is unclear.
-- [ ] Several playlists (providers) at once.
-- [x] Parental control (0.7.2): PIN (4–8 digits, stored as a hash) for
+- [x] Several providers (0.8.0): settings → Sources → Provider (+ / trash,
+      name), a picker above the channel list when there are two or more.
+      Each provider keeps its sources, favorites, last channel, per-channel
+      picture/deinterlacing/guide shift and parental locks (the PIN is
+      shared); update policies, proxy and the rest stay global. Switching
+      uses a saved playlist from today ("on every start" counts as the
+      start of OpenZap). Old config files read as one provider and are
+      written as before until a second one or a name is added. Checked in
+      WSL (2026-12-03): add and name a provider, save switches to it,
+      picker switches back and forth, favorites and last channel per
+      provider, config written in blocks.
+  - [ ] Switch providers from the keyboard or gamepad (only the mouse so far).
+- [x] Parental control (0.8.0): PIN (4–8 digits, stored as a hash) for
       chosen groups (settings) and channels (right-click). Locked channels
       show a lock, are skipped when zapping and ask for the PIN (keypad for
       touch/gamepad); then all stay open until OpenZap is closed or the lock

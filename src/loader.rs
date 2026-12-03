@@ -57,6 +57,8 @@ pub struct Request {
     /// `None`: the archive is off. Else the archive depth (days) of the
     /// playlist in use, for when the playlist is not (re)loaded.
     pub archive_days: Option<u32>,
+    /// Other sources whose saved copies are kept (other providers').
+    pub keep: Vec<String>,
 }
 
 /// Loaded data and where it came from.
@@ -89,8 +91,16 @@ pub fn run(req: &Request, cancel: &AtomicBool, send: impl FnMut(LoadEvent)) {
         return;
     }
     if let Some(dir) = &req.cache_dir {
-        let keep: Vec<String> = [(&req.playlist, "playlist"), (&req.epg, "epg")]
+        let ours = [(&req.playlist, "playlist"), (&req.epg, "epg")];
+        // Which of another provider's sources is the guide is not known,
+        // so both names are kept.
+        let theirs = req
+            .keep
+            .iter()
+            .flat_map(|input| [(input, "playlist"), (input, "epg")]);
+        let keep: Vec<String> = ours
             .into_iter()
+            .chain(theirs)
             .filter_map(|(input, kind)| saved_copy_name(input, kind))
             .collect();
         // Only costs disk space if it fails.
@@ -451,6 +461,7 @@ mod tests {
             cache_dir: None,
             channels: None,
             archive_days: None,
+            keep: vec![],
         }
     }
 
@@ -673,6 +684,13 @@ mod tests {
         events(&req);
         assert!(!old.exists(), "the old guide's copy is gone");
         assert!(current.exists(), "the playlist's copy stays");
+
+        // Another provider's guide is kept.
+        std::fs::write(&old, EPG).unwrap();
+        req.keep = vec!["http://example.com/old.xml".into()];
+        events(&req);
+        assert!(old.exists(), "another provider's copy stays");
+        req.keep.clear();
 
         // A cancelled load leaves everything alone.
         std::fs::write(&old, EPG).unwrap();

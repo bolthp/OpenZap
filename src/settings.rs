@@ -2,19 +2,46 @@
 
 use eframe::egui;
 use openzap::cache;
-use openzap::config::{Config, SCALES, Theme, UpdatePolicy};
+use openzap::config::{Config, Profile, SCALES, Theme, UpdatePolicy};
 use openzap::lang;
 use openzap::parental::{self, Parental};
 use openzap::player::{Deinterlace, HardwareDecoding, PlaybackSettings};
 use openzap::proxy::{Protocol, ProxyUrl};
 
 use crate::filepick::PickTarget;
+use crate::icons;
+
+/// A provider as edited in the dialog.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProviderDraft {
+    pub name: String,
+    pub playlist: String,
+    pub epg: String,
+    /// Its index in `Config::providers`; `None`: added in the dialog.
+    pub from: Option<usize>,
+}
+
+impl ProviderDraft {
+    fn label(&self) -> String {
+        Profile {
+            name: self.name.clone(),
+            playlist: Some(self.playlist.trim().to_string()).filter(|p| !p.is_empty()),
+            ..Profile::default()
+        }
+        .label()
+    }
+}
 
 /// Everything the dialog can change, copied from the current state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SettingsDraft {
+    /// The provider being edited: its name and sources. The others wait
+    /// in `providers`, whose entry at `editing` is out of date meanwhile.
+    pub name: String,
     pub playlist: String,
     pub epg: String,
+    pub providers: Vec<ProviderDraft>,
+    pub editing: usize,
     pub resume_last: bool,
     pub archive: bool,
     pub playback: PlaybackSettings,
@@ -52,9 +79,26 @@ impl SettingsDraft {
     /// `playlist` and `epg` are the sources in use (they may come from the
     /// command line rather than the config).
     pub fn new(playlist: &str, epg: &str, config: &Config) -> Self {
+        let providers: Vec<ProviderDraft> = config
+            .profiles()
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| ProviderDraft {
+                name: p.name,
+                playlist: p.playlist.unwrap_or_default(),
+                epg: p.epg.unwrap_or_default(),
+                from: Some(i),
+            })
+            .collect();
         SettingsDraft {
+            name: providers
+                .get(config.active)
+                .map(|p| p.name.clone())
+                .unwrap_or_default(),
             playlist: playlist.to_string(),
             epg: epg.to_string(),
+            providers,
+            editing: config.active,
             resume_last: config.resume_last,
             archive: config.archive,
             playback: config.playback.clone(),
@@ -75,6 +119,68 @@ impl SettingsDraft {
             turn_off: false,
             unlock_request: false,
         }
+    }
+
+    /// Puts the edited fields back into `providers`.
+    fn store_editing(&mut self) {
+        if let Some(p) = self.providers.get_mut(self.editing) {
+            p.name = self.name.clone();
+            p.playlist = self.playlist.clone();
+            p.epg = self.epg.clone();
+        }
+    }
+
+    /// Edits another provider.
+    pub fn edit_provider(&mut self, idx: usize) {
+        if idx >= self.providers.len() || idx == self.editing {
+            return;
+        }
+        self.store_editing();
+        self.editing = idx;
+        let p = &self.providers[idx];
+        self.name = p.name.clone();
+        self.playlist = p.playlist.clone();
+        self.epg = p.epg.clone();
+    }
+
+    /// Adds an empty provider and edits it.
+    pub fn add_provider(&mut self) {
+        self.store_editing();
+        self.providers.push(ProviderDraft::default());
+        self.editing = self.providers.len() - 1;
+        self.name.clear();
+        self.playlist.clear();
+        self.epg.clear();
+    }
+
+    /// Removes the provider being edited (never the last one).
+    pub fn remove_provider(&mut self) {
+        if self.providers.len() < 2 {
+            return;
+        }
+        self.providers.remove(self.editing);
+        let next = self.editing.min(self.providers.len() - 1);
+        // Load it without storing the removed one's fields over it.
+        self.editing = usize::MAX;
+        self.edit_provider(next);
+    }
+
+    /// The providers as saved, and which one is used afterwards: the one
+    /// edited last.
+    pub fn providers_result(&self) -> (Vec<ProviderDraft>, usize) {
+        let mut copy = self.clone();
+        copy.store_editing();
+        let trimmed = copy
+            .providers
+            .into_iter()
+            .map(|p| ProviderDraft {
+                name: p.name.trim().to_string(),
+                playlist: p.playlist.trim().to_string(),
+                epg: p.epg.trim().to_string(),
+                from: p.from,
+            })
+            .collect();
+        (trimmed, copy.editing)
     }
 
     /// Offers the playlist's groups for locking too.
@@ -211,6 +317,16 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
         .num_columns(2)
         .spacing([12.0, 8.0])
         .show(ui, |ui| {
+            ui.label("Provider");
+            provider_row(ui, draft);
+            ui.end_row();
+            ui.label("Name");
+            ui.add(
+                egui::TextEdit::singleline(&mut draft.name)
+                    .hint_text("optional")
+                    .desired_width(f32::INFINITY),
+            );
+            ui.end_row();
             ui.label("Playlist");
             source_field(
                 ui,
@@ -232,6 +348,14 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             );
             ui.end_row();
         });
+
+    if draft.providers.len() > 1 {
+        ui.small(
+            "Save shows the provider chosen here; switch between them above the channel \
+             list. Favorites, locked channels and groups and channel settings are kept \
+             per provider.",
+        );
+    }
 
     section(ui, "Updates");
     egui::Grid::new("settings-updates")
@@ -405,6 +529,49 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
 }
 
 /// A text field for a path or URL with a "browse" button after it.
+/// Which provider is edited, and buttons to add or remove one.
+fn provider_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    ui.horizontal(|ui| {
+        let buttons = 2.0 * (ui.spacing().interact_size.y + 8.0 + ui.spacing().item_spacing.x);
+        let mut labels: Vec<String> = draft.providers.iter().map(ProviderDraft::label).collect();
+        let current = ProviderDraft {
+            name: draft.name.clone(),
+            playlist: draft.playlist.clone(),
+            ..ProviderDraft::default()
+        };
+        labels[draft.editing] = current.label();
+        let mut chosen = None;
+        egui::ComboBox::from_id_salt("settings-provider")
+            .selected_text(labels[draft.editing].as_str())
+            .width((ui.available_width() - buttons).max(40.0))
+            .truncate()
+            .show_ui(ui, |ui| {
+                for (i, label) in labels.iter().enumerate() {
+                    if ui.selectable_label(i == draft.editing, label).clicked() {
+                        chosen = Some(i);
+                    }
+                }
+            });
+        if let Some(i) = chosen {
+            draft.edit_provider(i);
+        }
+        if ui
+            .add(icons::button(icons::PLUS))
+            .on_hover_text("Add a provider: another playlist with its guide")
+            .clicked()
+        {
+            draft.add_provider();
+        }
+        if ui
+            .add_enabled(draft.providers.len() > 1, icons::button(icons::TRASH))
+            .on_hover_text("Remove this provider with its favorites")
+            .clicked()
+        {
+            draft.remove_provider();
+        }
+    });
+}
+
 fn source_field(
     ui: &mut egui::Ui,
     value: &mut String,
@@ -553,6 +720,40 @@ fn hwdec_label(mode: HardwareDecoding) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn providers_are_added_edited_and_removed() {
+        let config = Config::parse("playlist=/tv/a.m3u\nepg=/tv/a.xml\n");
+        let mut d = SettingsDraft::new("/tv/a.m3u", "/tv/a.xml", &config);
+        assert_eq!((d.providers.len(), d.editing), (1, 0));
+
+        d.add_provider();
+        assert_eq!(d.editing, 1);
+        assert!(d.playlist.is_empty() && d.epg.is_empty());
+        d.name = " Home ".into();
+        d.playlist = "/tv/home.m3u ".into();
+
+        d.edit_provider(0);
+        assert_eq!(d.playlist, "/tv/a.m3u", "the first one's fields are back");
+        d.epg.clear();
+        d.edit_provider(1);
+        assert_eq!(d.name, " Home ");
+
+        let (providers, active) = d.providers_result();
+        assert_eq!(active, 1, "the one edited last is used");
+        assert_eq!(providers[0].epg, "", "edits of the other one are kept");
+        assert_eq!(
+            (providers[1].name.as_str(), providers[1].playlist.as_str()),
+            ("Home", "/tv/home.m3u")
+        );
+        assert_eq!((providers[0].from, providers[1].from), (Some(0), None));
+
+        d.remove_provider();
+        assert_eq!((d.providers.len(), d.editing), (1, 0));
+        assert_eq!(d.playlist, "/tv/a.m3u");
+        d.remove_provider();
+        assert_eq!(d.providers.len(), 1, "the last one stays");
+    }
 
     #[test]
     fn dialog_size_follows_the_window() {

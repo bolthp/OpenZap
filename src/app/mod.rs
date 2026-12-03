@@ -5,6 +5,7 @@ mod list;
 mod logo;
 mod palette;
 mod pin;
+mod providers;
 mod schedule;
 mod startpos;
 mod view;
@@ -121,6 +122,8 @@ type Find = fn(&[&Programme], i64) -> Option<i64>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
     Stop,
+    /// Show another provider (index in `Config::providers`).
+    SwitchProvider(usize),
     ToggleMute,
     ToggleFavorite(usize),
     ToggleList,
@@ -669,6 +672,7 @@ impl App {
                 .config
                 .archive
                 .then(|| catchup::max_days(&self.playlist)),
+            keep: self.config.all_sources(),
         };
         let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -883,15 +887,23 @@ impl App {
     /// Takes over the settings from the dialog. Returns true if the sources
     /// changed and must be loaded again.
     fn apply_settings(&mut self, draft: SettingsDraft) -> bool {
-        let playlist = draft.playlist.trim().to_string();
-        let epg = draft.epg.trim().to_string();
+        // First, as the locks belong to the provider in use until now.
+        if draft.parental_editable() {
+            let parental = draft.parental_result();
+            if parental.is_on() && (draft.parental_unlocked || !self.config.parental.is_on()) {
+                // Whoever set or entered the PIN has the channels open.
+                self.parental_unlocked = true;
+            }
+            self.config.parental = parental;
+        }
+        self.config.resume_last = draft.resume_last;
+        let switched = self.apply_providers(&draft);
+        let playlist = self.config.playlist.clone().unwrap_or_default();
+        let epg = self.config.epg.clone().unwrap_or_default();
         let sources_changed =
-            playlist != self.playlist_input.trim() || epg != self.epg_input.trim();
-        self.config.playlist = (!playlist.is_empty()).then(|| playlist.clone());
-        self.config.epg = (!epg.is_empty()).then(|| epg.clone());
+            switched || playlist != self.playlist_input.trim() || epg != self.epg_input.trim();
         self.playlist_input = playlist;
         self.epg_input = epg;
-        self.config.resume_last = draft.resume_last;
         if draft.archive != self.config.archive {
             self.config.archive = draft.archive;
             self.reload_epg = true;
@@ -918,14 +930,6 @@ impl App {
             if let Some(logos) = &self.logos {
                 logos.retry_failed();
             }
-        }
-        if draft.parental_editable() {
-            let parental = draft.parental_result();
-            if parental.is_on() && (draft.parental_unlocked || !self.config.parental.is_on()) {
-                // Whoever set or entered the PIN has the channels open.
-                self.parental_unlocked = true;
-            }
-            self.config.parental = parental;
         }
         if draft.playback != self.config.playback {
             let applied = self.player.as_ref().map(|p| p.apply(&draft.playback));
@@ -2236,6 +2240,7 @@ impl App {
                     self.settings = Some(draft);
                 }
                 Action::Reload => self.start_load(ctx, Fetch::Download, Fetch::Download),
+                Action::SwitchProvider(idx) => self.switch_provider(ctx, idx),
                 Action::Quit => self.quit(ctx, "button"),
                 Action::PlayArchive { channel, start } => {
                     self.play_archive(channel, start, unix_now(), time);
