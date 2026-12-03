@@ -10,14 +10,16 @@ Backlog, roughly in priority order. Move items to a commit message when done.
       at full frame rate), the Steam Deck (VAAPI: `vaapi-copy`, 4K HEVC
       10-bit) and Ubuntu + NVIDIA on Wayland (Flatpak, 4K).
 - [ ] Hardware decoding not yet tried: Windows with Intel graphics.
-- [ ] Zero-copy VAAPI on Linux: mpv now gets the X11 or Wayland display,
+- [x] Zero-copy VAAPI on Linux: mpv now gets the X11 or Wayland display,
       and OpenGL runs on EGL under X11 too (eframe's GLX is left out), so
       `hwdec=auto-safe` can pick `vaapi` instead of `vaapi-copy` (mpv falls
       back to the copy by itself). Checked in WSL: EGL on X11 starts and
       plays (software decoding; WSLg's X server has no DRI3, so GL there is
-      llvmpipe now). Needs a check on the Deck (Game Mode is X11) and on
-      Ubuntu: the --debug log should say `video: OpenGL via EGL` and
-      `Using hardware decoding (vaapi)`.
+      llvmpipe now). 0.7.0 on Ubuntu 26.04, NVIDIA laptop (2026-12-03): the
+      info shows `vaapi` (zero-copy), picture clean; the same laptop on
+      Windows shows `nvdec`. Still to see on the Deck (Game Mode is X11).
+- [x] Themes (0.7.0) all checked on Ubuntu (2026-12-03); Graphite is the
+      user's choice, the app icon now follows it (graphite, yellow bolt).
 
 ## Inspired by OTT-Play
 

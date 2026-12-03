@@ -10,9 +10,9 @@ out = sys.argv[1] if len(sys.argv) > 1 else "assets"
 N = 1024                      # draw big, downscale for smooth edges
 img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
 
-# Background: rounded square with a vertical blue gradient.
+# Background: rounded square with a vertical graphite gradient (Graphite theme).
 grad = Image.new("RGBA", (N, N))
-top, bottom = (37, 99, 235), (30, 58, 138)
+top, bottom = (0x34, 0x38, 0x3e), (0x19, 0x1b, 0x1e)
 for y in range(N):
     t = y / (N - 1)
     c = tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
@@ -22,7 +22,7 @@ ImageDraw.Draw(mask).rounded_rectangle([24, 24, N - 24, N - 24], radius=220, fil
 img.paste(grad, (0, 0), mask)
 
 d = ImageDraw.Draw(img)
-white = (255, 255, 255, 255)
+white = (0xd0, 0xd3, 0xd8, 255)  # Graphite text colour
 # Antenna.
 d.line([(512, 300), (360, 140)], fill=white, width=48)
 d.line([(512, 300), (664, 140)], fill=white, width=48)
