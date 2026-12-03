@@ -98,7 +98,7 @@ Delete those two files to remove it.
 
 On first start the **Settings** dialog opens: enter the playlist (a URL, or
 a file chosen with **Browse…**) and, optionally, the programme guide. Settings also hold
-how often to update them, hardware decoding, the network buffer, preferred audio and
+how often to update them, hardware decoding, deinterlacing, the network buffer, preferred audio and
 subtitle languages (e.g. `ru, en`) and whether to resume the last channel on start.
 
 The channel list appears as soon as the playlist is read; a big guide keeps
@@ -152,6 +152,7 @@ the browser on any system.
 | `A` | next audio track (when the stream has several) |
 | `S` | subtitles: off → each track → off (when the stream has any) |
 | `Z` | picture size of this channel (remembered per channel): auto, 16:9, 4:3, fill (crop), stretch |
+| `D` | deinterlacing of this channel (remembered per channel): auto, on, off |
 | `T` | always on top |
 | `R` | restart the stream (also after "no picture for 20 s") |
 | `G` | programme guide of the channel (`Esc` closes it) |

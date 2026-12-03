@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::player::{AspectMode, HardwareDecoding, PlaybackSettings};
+use crate::player::{AspectMode, Deinterlace, HardwareDecoding, PlaybackSettings};
 
 /// Which side of the window the channel list is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -193,6 +193,9 @@ pub struct Config {
     /// Picture size chosen for a channel (by `Channel::key`); channels not
     /// listed use `AspectMode::Auto`.
     pub channel_aspect: BTreeMap<String, AspectMode>,
+    /// Deinterlacing chosen for a channel (by `Channel::key`); channels not
+    /// listed use `playback.deinterlace`.
+    pub channel_deinterlace: BTreeMap<String, Deinterlace>,
     /// Guide time shift chosen for a channel (by `Channel::key`), minutes.
     pub channel_shift: BTreeMap<String, i64>,
     /// Proxy server as typed in the settings (see `proxy::ProxyUrl`);
@@ -217,6 +220,7 @@ impl Default for Config {
             playlist_update: UpdatePolicy::OnStart,
             epg_update: UpdatePolicy::Daily,
             channel_aspect: BTreeMap::new(),
+            channel_deinterlace: BTreeMap::new(),
             channel_shift: BTreeMap::new(),
             proxy: None,
         }
@@ -238,6 +242,24 @@ impl Config {
             self.channel_aspect.remove(channel_key);
         } else {
             self.channel_aspect.insert(channel_key.to_string(), mode);
+        }
+    }
+
+    /// Deinterlacing for the channel with this key.
+    pub fn deinterlace_for(&self, channel_key: &str) -> Deinterlace {
+        self.channel_deinterlace
+            .get(channel_key)
+            .copied()
+            .unwrap_or(self.playback.deinterlace)
+    }
+
+    /// Remembers deinterlacing for a channel (the default forgets it).
+    pub fn set_deinterlace_for(&mut self, channel_key: &str, mode: Deinterlace) {
+        if mode == self.playback.deinterlace {
+            self.channel_deinterlace.remove(channel_key);
+        } else {
+            self.channel_deinterlace
+                .insert(channel_key.to_string(), mode);
         }
     }
 
@@ -288,6 +310,11 @@ impl Config {
                 // Kept as typed; an invalid list is ignored when applied.
                 "audio_lang" => cfg.playback.audio_lang = value.to_string(),
                 "sub_lang" => cfg.playback.sub_lang = value.to_string(),
+                "deinterlace" => {
+                    if let Some(mode) = Deinterlace::from_key(value) {
+                        cfg.playback.deinterlace = mode;
+                    }
+                }
                 "list_side" => match value {
                     "left" => cfg.view.list_side = Side::Left,
                     "right" => cfg.view.list_side = Side::Right,
@@ -311,6 +338,15 @@ impl Config {
                         && !key.trim().is_empty()
                     {
                         cfg.set_aspect_for(key.trim(), mode);
+                    }
+                }
+                // Inserted directly: `deinterlace` may come later in the file.
+                "channel_deinterlace" => {
+                    if let Some((mode, key)) = value.split_once(' ')
+                        && let Some(mode) = Deinterlace::from_key(mode)
+                        && !key.trim().is_empty()
+                    {
+                        cfg.channel_deinterlace.insert(key.trim().to_string(), mode);
                     }
                 }
                 // "<minutes> <channel key>", like `channel_aspect`.
@@ -390,6 +426,10 @@ impl Config {
             let lang = one_line(&self.playback.sub_lang);
             out.push_str(&format!("sub_lang={lang}\n"));
         }
+        out.push_str(&format!(
+            "deinterlace={}\n",
+            self.playback.deinterlace.key()
+        ));
         let side = match self.view.list_side {
             Side::Left => "left",
             Side::Right => "right",
@@ -413,6 +453,13 @@ impl Config {
         }
         for (key, minutes) in &self.channel_shift {
             out.push_str(&format!("channel_shift={minutes} {}\n", one_line(key)));
+        }
+        for (key, mode) in &self.channel_deinterlace {
+            out.push_str(&format!(
+                "channel_deinterlace={} {}\n",
+                mode.key(),
+                one_line(key)
+            ));
         }
         for (key, mode) in &self.channel_aspect {
             out.push_str(&format!(
@@ -542,6 +589,7 @@ mod tests {
                 buffer_secs: 25,
                 audio_lang: "ru, en".into(),
                 sub_lang: "uk".into(),
+                deinterlace: Deinterlace::Off,
             },
             view: ViewSettings {
                 list_side: Side::Right,
@@ -557,6 +605,7 @@ mod tests {
                 ("Sport = One HD".to_string(), AspectMode::Ratio4x3),
             ]
             .into(),
+            channel_deinterlace: [("Sport = One HD".to_string(), Deinterlace::On)].into(),
             channel_shift: [("Sport = One HD".to_string(), -65)].into(),
             proxy: Some("socks5://user:fakepass@proxy.example.com:1080".into()),
         };
@@ -628,6 +677,36 @@ mod tests {
         assert_eq!(step_scale(110, false), 100);
         assert_eq!(step_scale(200, true), 200);
         assert_eq!(step_scale(75, false), 75);
+    }
+
+    #[test]
+    fn deinterlacing_has_a_default_and_per_channel_choices() {
+        assert_eq!(Config::parse("").playback.deinterlace, Deinterlace::Auto);
+        assert_eq!(
+            Config::parse("deinterlace=bogus").playback.deinterlace,
+            Deinterlace::Auto
+        );
+        let mut cfg = Config::default();
+        for mode in Deinterlace::ALL {
+            cfg.set_deinterlace_for("a", mode);
+            assert_eq!(Config::parse(&cfg.serialize()).deinterlace_for("a"), mode);
+        }
+        cfg.set_deinterlace_for("a", Deinterlace::Auto);
+        assert!(
+            cfg.channel_deinterlace.is_empty(),
+            "the default is not stored"
+        );
+        // Channels without a choice follow the default.
+        cfg.set_deinterlace_for("a", Deinterlace::Off);
+        cfg.playback.deinterlace = Deinterlace::On;
+        assert_eq!(cfg.deinterlace_for("b"), Deinterlace::On);
+        assert_eq!(cfg.deinterlace_for("a"), Deinterlace::Off);
+        // A channel line before the default keeps its choice.
+        let cfg =
+            Config::parse("channel_deinterlace=auto x\ndeinterlace=off\nchannel_deinterlace=on\n");
+        assert_eq!(cfg.deinterlace_for("x"), Deinterlace::Auto);
+        assert_eq!(cfg.deinterlace_for("y"), Deinterlace::Off);
+        assert_eq!(cfg.channel_deinterlace.len(), 1);
     }
 
     #[test]

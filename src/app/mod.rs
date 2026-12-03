@@ -28,7 +28,7 @@ use openzap::m3u::{Channel, Playlist};
 use openzap::pad;
 use openzap::platform;
 use openzap::player::{
-    AspectMode, NativeDisplay, Player, PlayerEvent, PropertyKind, PropertyValue,
+    AspectMode, Deinterlace, NativeDisplay, Player, PlayerEvent, PropertyKind, PropertyValue,
 };
 use openzap::proxy::{self, ProxyUrl};
 use openzap::timeshift::{self, Position, Target};
@@ -904,6 +904,11 @@ impl App {
             if let Some(Err(e)) = applied {
                 self.status = format!("Cannot apply playback settings: {e}");
             }
+            // The default may have changed for the channel on screen.
+            let mode = self.current_deinterlace();
+            if let Some(Err(e)) = self.player.as_ref().map(|p| p.set_deinterlace(mode)) {
+                self.dlog(&format!("cannot set deinterlacing: {e}"));
+            }
         }
         self.pending_save = true;
         (sources_changed || proxy_changed) && !self.playlist_input.is_empty()
@@ -1294,6 +1299,10 @@ impl App {
         let aspect = self.config.aspect_for(channel.key());
         if let Some(Err(e)) = self.player.as_ref().map(|p| p.set_aspect(aspect)) {
             self.dlog(&format!("cannot set picture size: {e}"));
+        }
+        let deinterlace = self.config.deinterlace_for(channel.key());
+        if let Some(Err(e)) = self.player.as_ref().map(|p| p.set_deinterlace(deinterlace)) {
+            self.dlog(&format!("cannot set deinterlacing: {e}"));
         }
         // The stream's name in system mixers.
         if let Some(Err(e)) = self.player.as_ref().map(|p| p.set_title(&channel.name)) {
@@ -1733,6 +1742,9 @@ impl App {
         }
         if pressed(egui::Key::Z) {
             self.set_aspect(self.current_aspect().next(), time);
+        }
+        if pressed(egui::Key::D) {
+            self.set_deinterlace(self.current_deinterlace().next(), time);
         }
         if pressed(egui::Key::A) {
             self.next_audio_track(time);
@@ -2256,6 +2268,26 @@ impl App {
             self.status = format!("Cannot change picture size: {e}");
         }
         self.show_osd(format!("Picture: {}", mode.label()), time);
+    }
+
+    /// Deinterlacing of the channel on screen.
+    fn current_deinterlace(&self) -> Deinterlace {
+        self.screen_channel_key()
+            .map_or(self.config.playback.deinterlace, |key| {
+                self.config.deinterlace_for(&key)
+            })
+    }
+
+    /// Changes deinterlacing, remembered for the channel on screen.
+    fn set_deinterlace(&mut self, mode: Deinterlace, time: f64) {
+        if let Some(key) = self.screen_channel_key() {
+            self.config.set_deinterlace_for(&key, mode);
+            self.pending_save = true;
+        }
+        if let Some(Err(e)) = self.player.as_ref().map(|p| p.set_deinterlace(mode)) {
+            self.status = format!("Cannot change deinterlacing: {e}");
+        }
+        self.show_osd(format!("Deinterlacing: {}", mode.label()), time);
     }
 
     /// Re-reads the audio tracks from mpv, at most once per interval.
@@ -3548,6 +3580,40 @@ mod tests {
             app.osd.map(|(t, _)| t).as_deref(),
             Some("Picture: Fill (crop)")
         );
+    }
+
+    #[test]
+    fn deinterlacing_is_remembered_per_channel() {
+        let (playlist, epg) = demo_data(0);
+        let mut app = App::new(playlist, epg, vec![]);
+        app.set_deinterlace(Deinterlace::On, 0.0);
+        assert!(
+            app.config.channel_deinterlace.is_empty(),
+            "nothing on screen"
+        );
+
+        app.current = Some(1);
+        assert_eq!(app.current_deinterlace(), Deinterlace::Auto);
+        app.set_deinterlace(app.current_deinterlace().next(), 0.0);
+        assert_eq!(app.config.deinterlace_for("film.example"), Deinterlace::On);
+        assert_eq!(
+            app.osd.as_ref().map(|(t, _)| t.as_str()),
+            Some("Deinterlacing: On")
+        );
+        assert!(app.pending_save);
+        app.current = Some(2);
+        assert_eq!(
+            app.current_deinterlace(),
+            Deinterlace::Auto,
+            "other channels unchanged"
+        );
+        // A new default reaches channels without their own choice.
+        let mut draft = SettingsDraft::new("", "", &app.config);
+        draft.playback.deinterlace = Deinterlace::Off;
+        app.apply_settings(draft);
+        assert_eq!(app.current_deinterlace(), Deinterlace::Off);
+        app.current = Some(1);
+        assert_eq!(app.current_deinterlace(), Deinterlace::On);
     }
 
     #[test]

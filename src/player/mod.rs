@@ -111,6 +111,56 @@ impl HardwareDecoding {
     }
 }
 
+/// Whether interlaced video (common in TV broadcasts) is deinterlaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Deinterlace {
+    /// Only frames the stream marks as interlaced.
+    #[default]
+    Auto,
+    /// Every frame (for streams that mark interlaced video as progressive).
+    On,
+    Off,
+}
+
+impl Deinterlace {
+    pub const ALL: [Deinterlace; 3] = [Deinterlace::Auto, Deinterlace::On, Deinterlace::Off];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Deinterlace::Auto => "Auto",
+            Deinterlace::On => "On",
+            Deinterlace::Off => "Off",
+        }
+    }
+
+    /// The word in the config file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Deinterlace::Auto => "auto",
+            Deinterlace::On => "on",
+            Deinterlace::Off => "off",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.key() == key)
+    }
+
+    /// The next mode, wrapping around (for a cycle key).
+    pub fn next(self) -> Self {
+        let i = Self::ALL.iter().position(|&m| m == self).unwrap_or(0);
+        Self::ALL[(i + 1) % Self::ALL.len()]
+    }
+
+    fn mpv_value(self) -> &'static str {
+        match self {
+            Deinterlace::Auto => "auto",
+            Deinterlace::On => "yes",
+            Deinterlace::Off => "no",
+        }
+    }
+}
+
 /// How the picture is fitted into the video area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AspectMode {
@@ -192,6 +242,9 @@ pub struct PlaybackSettings {
     /// Preferred subtitle languages as typed; empty: subtitles only when
     /// the stream marks them as default.
     pub sub_lang: String,
+    /// Default for channels without their own choice; applied per channel
+    /// with [`Player::set_deinterlace`], not by [`Player::apply`].
+    pub deinterlace: Deinterlace,
 }
 
 impl PlaybackSettings {
@@ -222,6 +275,7 @@ impl Default for PlaybackSettings {
             buffer_secs: 10,
             audio_lang: String::new(),
             sub_lang: String::new(),
+            deinterlace: Deinterlace::Auto,
         }
     }
 }
@@ -455,6 +509,16 @@ impl Player {
     /// (`http://[user:pass@]host:port`), or directly with `None`.
     pub fn set_http_proxy(&self, url: Option<&str>) -> Result<(), PlayerError> {
         self.set_property("http-proxy", url.unwrap_or(""))
+    }
+
+    /// Sets deinterlacing. If this mpv knows no `auto` (older releases),
+    /// deinterlacing is turned off and the error returned.
+    pub fn set_deinterlace(&self, mode: Deinterlace) -> Result<(), PlayerError> {
+        let result = self.set_property("deinterlace", mode.mpv_value());
+        if result.is_err() && mode == Deinterlace::Auto {
+            let _ = self.set_property("deinterlace", "no");
+        }
+        result
     }
 
     pub fn set_aspect(&self, mode: AspectMode) -> Result<(), PlayerError> {
@@ -828,6 +892,34 @@ mod tests {
     }
 
     #[test]
+    fn every_deinterlace_mode_is_accepted() {
+        require_mpv!();
+        let p = headless();
+        for (mode, value) in [
+            (Deinterlace::On, "yes"),
+            (Deinterlace::Off, "no"),
+            (Deinterlace::Auto, "auto"),
+        ] {
+            assert_eq!(p.set_deinterlace(mode), Ok(()), "{mode:?}");
+            assert_eq!(p.get_property("deinterlace").as_deref(), Some(value));
+        }
+    }
+
+    #[test]
+    fn deinterlace_modes_cycle_and_round_trip() {
+        let mut mode = Deinterlace::Auto;
+        let mut seen = Vec::new();
+        for _ in 0..Deinterlace::ALL.len() {
+            seen.push(mode);
+            assert_eq!(Deinterlace::from_key(mode.key()), Some(mode));
+            mode = mode.next();
+        }
+        assert_eq!(mode, Deinterlace::Auto);
+        assert_eq!(seen, Deinterlace::ALL);
+        assert_eq!(Deinterlace::from_key("maybe"), None);
+    }
+
+    #[test]
     fn subtitles_can_be_turned_off_without_a_file() {
         require_mpv!();
         let p = headless();
@@ -958,6 +1050,7 @@ mod tests {
             buffer_secs: 30,
             audio_lang: "ru, en".into(),
             sub_lang: String::new(),
+            deinterlace: Deinterlace::On,
         };
         assert_eq!(
             s.mpv_options(),
@@ -987,6 +1080,7 @@ mod tests {
             buffer_secs: 5,
             audio_lang: "deu".into(),
             sub_lang: "ru, en".into(),
+            deinterlace: Deinterlace::Off,
         };
         assert_eq!(p.apply(&auto), Ok(()));
         assert_eq!(p.get_property("alang").as_deref(), Some("deu,de,ger"));

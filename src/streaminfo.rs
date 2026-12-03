@@ -11,6 +11,8 @@ pub const PROPERTIES: &[&str] = &[
     "video-params/gamma",
     "video-params/primaries",
     "hwdec-current",
+    "deinterlace-active",
+    "video-frame-info/interlaced",
     "video-bitrate",
     "audio-codec-name",
     "audio-params/channel-count",
@@ -40,6 +42,10 @@ pub struct StreamInfo {
     pub wide_gamut: bool,
     /// Hardware decoder in use (e.g. `nvdec`); `Some("no")` is the CPU.
     pub hwdec: Option<String>,
+    /// mpv deinterlaces the picture.
+    pub deinterlaced: bool,
+    /// The frames are interlaced and shown as they are.
+    pub interlaced: bool,
     pub video_bitrate: Option<u64>,
     pub audio_codec: Option<String>,
     pub audio_channels: Option<u32>,
@@ -67,6 +73,8 @@ impl StreamInfo {
             dynamic,
             wide_gamut: text("video-params/primaries").as_deref() == Some("bt.2020"),
             hwdec: text("hwdec-current"),
+            deinterlaced: text("deinterlace-active").as_deref() == Some("yes"),
+            interlaced: text("video-frame-info/interlaced").as_deref() == Some("yes"),
             video_bitrate: positive("video-bitrate").map(|v| v as u64),
             audio_codec: text("audio-codec-name"),
             audio_channels: positive("audio-params/channel-count").map(|v| v as u32),
@@ -101,6 +109,11 @@ impl StreamInfo {
                 "no" => "Decoding: software (CPU)".to_string(),
                 api => format!("Decoding: hardware ({api})"),
             });
+        }
+        if self.deinterlaced {
+            lines.push("Deinterlacing: on".to_string());
+        } else if self.interlaced {
+            lines.push("Interlaced, deinterlacing off (D)".to_string());
         }
 
         let mut audio = Vec::new();
@@ -252,6 +265,25 @@ mod tests {
                 "Audio: AAC · stereo · 44.1 kHz",
             ]
         );
+    }
+
+    #[test]
+    fn deinterlacing_is_shown() {
+        let on = info(&[
+            ("deinterlace-active", "yes"),
+            ("video-frame-info/interlaced", "no"),
+        ]);
+        assert_eq!(on.lines(), ["Deinterlacing: on"]);
+        let off = info(&[
+            ("deinterlace-active", "no"),
+            ("video-frame-info/interlaced", "yes"),
+        ]);
+        assert_eq!(off.lines(), ["Interlaced, deinterlacing off (D)"]);
+        let progressive = info(&[
+            ("deinterlace-active", "no"),
+            ("video-frame-info/interlaced", "no"),
+        ]);
+        assert!(progressive.lines().is_empty());
     }
 
     #[test]

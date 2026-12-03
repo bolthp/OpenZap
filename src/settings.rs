@@ -4,7 +4,7 @@ use eframe::egui;
 use openzap::cache;
 use openzap::config::{Config, SCALES, Theme, UpdatePolicy};
 use openzap::lang;
-use openzap::player::{HardwareDecoding, PlaybackSettings};
+use openzap::player::{Deinterlace, HardwareDecoding, PlaybackSettings};
 use openzap::proxy::{Protocol, ProxyUrl};
 
 use crate::filepick::PickTarget;
@@ -240,6 +240,16 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
                     }
                 });
             ui.end_row();
+            ui.label("Deinterlacing");
+            egui::ComboBox::from_id_salt("deinterlace")
+                .selected_text(deinterlace_label(draft.playback.deinterlace))
+                .show_ui(ui, |ui| {
+                    for mode in Deinterlace::ALL {
+                        let label = deinterlace_label(mode);
+                        ui.selectable_value(&mut draft.playback.deinterlace, mode, label);
+                    }
+                });
+            ui.end_row();
             ui.label("Network buffer");
             ui.add(
                 egui::Slider::new(
@@ -270,7 +280,8 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     ui.small(
         "A larger buffer helps with unstable connections; switching channels may take longer. \
          Languages: the first one a channel has is chosen when it starts (ru also finds rus); \
-         subtitles in those languages are shown. A and S still switch.",
+         subtitles in those languages are shown. A and S still switch. \
+         Deinterlacing removes the comb lines of interlaced TV; D changes it for one channel.",
     );
 
     section(ui, "Archive");
@@ -386,6 +397,14 @@ fn section(ui: &mut egui::Ui, title: &str) {
 
 fn scale_label(percent: u32) -> String {
     format!("{percent} %")
+}
+
+fn deinterlace_label(mode: Deinterlace) -> &'static str {
+    match mode {
+        Deinterlace::Auto => "Auto (interlaced video)",
+        Deinterlace::On => "On (all video)",
+        Deinterlace::Off => "Off",
+    }
 }
 
 fn hwdec_label(mode: HardwareDecoding) -> &'static str {

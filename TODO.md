@@ -57,7 +57,12 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       libmpv on a synthetic TS with `eng` + `deu` audio; checked by hand
       with 0.7.0 (2026-12-03): the default audio and subtitle languages
       are picked.
-- [ ] Possibly: deinterlacing.
+- [x] Deinterlacing (0.7.1): settings → Playback (Auto: only frames
+      marked interlaced, On, Off) and `D` for the channel on screen,
+      remembered per channel; the info shows "Deinterlacing: on". Checked in
+      WSL with a synthetic 576i MPEG-2 TS (Auto finds it, D switches) and
+      libmpv 0.41; not yet seen on real interlaced channels, nor with
+      hardware decoding (mpv then picks a GPU filter where it has one).
 
 ## Network
 
