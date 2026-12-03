@@ -30,7 +30,7 @@ use openzap::platform;
 use openzap::player::{
     AspectMode, Deinterlace, NativeDisplay, Player, PlayerEvent, PropertyKind, PropertyValue,
 };
-use openzap::proxy::{self, ProxyUrl};
+use openzap::proxy::{self, Protocol, ProxyUrl};
 use openzap::timeshift::{self, Position, Target};
 use openzap::tracks::{self, Track};
 use openzap::{cache, catchup, clock};
@@ -396,6 +396,8 @@ pub struct App {
     audio_disabled: bool,
     /// The HTTP status of the last failed request of the current stream.
     http_error: Option<u16>,
+    /// A network problem mpv logged for the stream being opened.
+    net_error: Option<diagnose::NetError>,
     /// mpv's reason for the last failure, kept to add details arriving later.
     failure: Option<String>,
     status: String,
@@ -564,6 +566,7 @@ impl App {
             system_muted: false,
             system_mute_checked_at: None,
             http_error: None,
+            net_error: None,
             failure: None,
             status: String::new(),
             volume: 80.0,
@@ -750,7 +753,9 @@ impl App {
         match result {
             Ok(fetched) => {
                 if let Some(why) = &fetched.stale {
-                    self.notices.push(stale_notice("Playlist", why, &fetched));
+                    let notice = stale_notice("Playlist", why, &fetched);
+                    self.dlog(&notice);
+                    self.notices.push(notice);
                 }
                 self.playlist_downloaded_at = fetched.downloaded_at;
                 self.set_playlist(fetched.data);
@@ -780,7 +785,9 @@ impl App {
         match result {
             Some(Ok(fetched)) => {
                 if let Some(why) = &fetched.stale {
-                    self.notices.push(stale_notice("EPG", why, &fetched));
+                    let notice = stale_notice("EPG", why, &fetched);
+                    self.dlog(&notice);
+                    self.notices.push(notice);
                 }
                 self.epg_downloaded_at = fetched.downloaded_at;
                 self.epg = fetched.data;
@@ -1533,6 +1540,7 @@ impl App {
                 self.audio_errors.clear();
                 self.audio_disabled = false;
                 self.http_error = None;
+                self.net_error = None;
                 self.failure = None;
             }
             PlayerEvent::Started => {
@@ -1587,13 +1595,31 @@ impl App {
         let Some(msg) = &self.failure else {
             return;
         };
-        let text = diagnose::failure_text(msg, self.http_error, self.archive.is_some());
+        let route = match self.proxy().map(|p| p.protocol()) {
+            None => diagnose::Route::Direct,
+            Some(Protocol::Http) => diagnose::Route::HttpProxy,
+            Some(_) => diagnose::Route::SocksProxy,
+        };
+        let text = diagnose::failure_text(
+            msg,
+            self.http_error,
+            self.net_error,
+            route,
+            self.archive.is_some(),
+        );
         self.status = format!("Playback failed: {text}");
         self.stream = StreamState::Failed(text);
     }
 
     /// Looks for known problems in mpv's log.
     fn apply_log(&mut self, prefix: &str, text: &str) {
+        if let Some(net) = diagnose::net_error(prefix, text) {
+            // The first one names the cause; later ones are consequences.
+            self.net_error.get_or_insert(net);
+            if matches!(self.stream, StreamState::Failed(_)) {
+                self.show_failure();
+            }
+        }
         if let Some(code) = diagnose::http_status(prefix, text) {
             self.http_error = Some(code);
             // The log line may come after the failure itself.
@@ -2719,6 +2745,24 @@ fn draw_label(
     painter.galley(rect.min, galley, egui::Color32::WHITE);
 }
 
+/// A message centred over the video area, wrapped to most of its width.
+fn draw_message(painter: &egui::Painter, area: egui::Rect, text: &str, ui: &egui::Ui) {
+    let font = egui::TextStyle::Heading.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::simple(
+        text.to_owned(),
+        font,
+        egui::Color32::WHITE,
+        (area.width() * 0.8).max(100.0),
+    );
+    job.halign = egui::Align::Center;
+    let galley = painter.layout_job(job);
+    let rect = egui::Align2::CENTER_CENTER.anchor_size(area.center(), galley.size());
+    painter.rect_filled(rect.expand(10.0), 6.0, egui::Color32::from_black_alpha(170));
+    // A centred galley's own rectangle starts left of its origin.
+    let origin = rect.min - galley.rect.min.to_vec2();
+    painter.galley(origin, galley, egui::Color32::WHITE);
+}
+
 /// Synthetic data (example.com only) so the app is usable without any files.
 pub fn demo_data(now: i64) -> (Playlist, Epg) {
     let entries = [
@@ -2836,6 +2880,31 @@ mod tests {
         app.archive = None;
         app.apply_event(PlayerEvent::Failed("loading failed".into()));
         assert_eq!(app.status, "Playback failed: loading failed");
+    }
+
+    #[test]
+    fn network_failures_point_at_the_proxy() {
+        let (playlist, epg) = demo_data(0);
+        let mut app = App::new(playlist, epg, vec![]);
+        app.config.proxy = Some("http://user:fakepass@127.0.0.1:8888".into());
+        app.playing = Some(0);
+        app.apply_event(PlayerEvent::Loading);
+        app.apply_event(PlayerEvent::Failed("loading failed".into()));
+        // curl logs the refused tunnel after the failure.
+        app.apply_event(log("curl", "error: Could not connect to server"));
+        app.apply_event(log("curl", "error: Could not resolve hostname"));
+        assert!(
+            app.status.contains("through the proxy server"),
+            "{}",
+            app.status
+        );
+
+        app.config.proxy = Some("socks5h://127.0.0.1:1080".into());
+        app.apply_event(PlayerEvent::Loading);
+        assert_eq!(app.net_error, None, "a new stream forgets it");
+        app.apply_event(log("curl", "error: Could not resolve hostname"));
+        app.apply_event(PlayerEvent::Failed("loading failed".into()));
+        assert!(app.status.contains("SOCKS"), "{}", app.status);
     }
 
     #[test]

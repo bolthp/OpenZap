@@ -14,8 +14,8 @@ use openzap::timeshift;
 use super::logo::paint_logo;
 use super::palette;
 use super::{
-    Action, App, Focus, InfoMode, StreamState, VOLUME_STEP, drag_window, draw_label, overlay_text,
-    silence_note,
+    Action, App, Focus, InfoMode, StreamState, VOLUME_STEP, drag_window, draw_label, draw_message,
+    overlay_text, silence_note,
 };
 use crate::icons;
 
@@ -91,14 +91,7 @@ impl App {
         let message =
             overlay_text(&self.stream).or_else(|| (!showing_video).then(|| hint.to_string()));
         if let Some(text) = message {
-            draw_label(
-                &painter,
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                &text,
-                egui::TextStyle::Heading,
-                ui,
-            );
+            draw_message(&painter, rect, &text, ui);
         }
         match self.info.shown(time) {
             InfoMode::Off => {}

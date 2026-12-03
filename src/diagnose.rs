@@ -50,10 +50,92 @@ impl ErrorBurst {
     }
 }
 
+/// A network problem named in mpv's log. Builds with libcurl and with
+/// FFmpeg's own HTTP word it differently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetError {
+    /// HTTP 407: the proxy server refused the login.
+    ProxyLogin,
+    /// No connection: refused, timed out, or a proxy tunnel that failed
+    /// (curl reports a refused login on an HTTPS tunnel this way).
+    Connect,
+    /// The server's name could not be resolved.
+    Resolve,
+}
+
+pub fn net_error(prefix: &str, text: &str) -> Option<NetError> {
+    if !(prefix == "curl" || prefix == "stream" || prefix.starts_with("ffmpeg")) {
+        return None;
+    }
+    if text.contains("HTTP error 407") {
+        Some(NetError::ProxyLogin)
+    } else if text.contains("resolve proxy") {
+        Some(NetError::Connect)
+    } else if text.contains("resolve host") {
+        Some(NetError::Resolve)
+    } else if text.contains("Could not connect")
+        || text.contains("Couldn't connect")
+        || text.contains("Connection to tcp://")
+        || text.contains("Connection refused")
+    {
+        Some(NetError::Connect)
+    } else {
+        None
+    }
+}
+
+/// How streams reach the internet (see `proxy::ProxyUrl::mpv_value`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Route {
+    Direct,
+    HttpProxy,
+    /// A SOCKS proxy is set, but streams go direct (FFmpeg has no SOCKS).
+    SocksProxy,
+}
+
+const CHECK_PROXY: &str = "Check the proxy in Settings → Network";
+
+/// What a network problem means on this route, for the user.
+fn net_text(net: NetError, route: Route) -> String {
+    match (net, route) {
+        (NetError::ProxyLogin, _) => {
+            format!("the proxy server rejected the user name or password (HTTP 407). {CHECK_PROXY}")
+        }
+        (NetError::Connect, Route::HttpProxy) => format!(
+            "no connection through the proxy server: it is unreachable or rejected the login. \
+             {CHECK_PROXY}"
+        ),
+        (NetError::Resolve, Route::HttpProxy) => {
+            format!("the proxy server's name could not be found. {CHECK_PROXY}")
+        }
+        (_, Route::SocksProxy) => "the channel's server could not be reached directly. \
+             Streams do not go through a SOCKS proxy, only through an HTTP proxy \
+             (Settings → Network)"
+            .to_string(),
+        (NetError::Resolve, Route::Direct) => "the channel's server could not be found \
+             (no internet connection, or the address in the playlist is wrong)"
+            .to_string(),
+        (NetError::Connect, Route::Direct) => "no connection to the channel's server \
+             (no internet connection, or the channel is offline)"
+            .to_string(),
+    }
+}
+
 /// Why playback failed, for the user. `msg` is mpv's reason ("loading
-/// failed"), `http` the server's answer if one was logged, `archive` that
-/// a programme from the archive was asked for.
-pub fn failure_text(msg: &str, http: Option<u16>, archive: bool) -> String {
+/// failed"), `http` the server's answer if one was logged, `net` a network
+/// problem from the log, `route` how streams go out, `archive` that a
+/// programme from the archive was asked for.
+pub fn failure_text(
+    msg: &str,
+    http: Option<u16>,
+    net: Option<NetError>,
+    route: Route,
+    archive: bool,
+) -> String {
+    let net = net.or((http == Some(407)).then_some(NetError::ProxyLogin));
+    if let Some(net) = net {
+        return net_text(net, route);
+    }
     match (archive, http) {
         (true, Some(code)) => format!(
             "the provider's archive did not answer (HTTP {code}). \
@@ -105,16 +187,87 @@ mod tests {
 
     #[test]
     fn failure_texts() {
+        let text =
+            |http, archive| failure_text("loading failed", http, None, Route::Direct, archive);
+        assert_eq!(text(None, false), "loading failed");
         assert_eq!(
-            failure_text("loading failed", None, false),
-            "loading failed"
-        );
-        assert_eq!(
-            failure_text("loading failed", Some(404), false),
+            text(Some(404), false),
             "loading failed (the server answered HTTP 404)"
         );
-        assert!(failure_text("loading failed", Some(502), true).contains("archive"));
-        assert!(failure_text("loading failed", Some(502), true).contains("502"));
-        assert!(failure_text("loading failed", None, true).contains("loading failed"));
+        assert!(text(Some(502), true).contains("archive"));
+        assert!(text(Some(502), true).contains("502"));
+        assert!(text(None, true).contains("loading failed"));
+    }
+
+    #[test]
+    fn reads_network_errors_in_curl_and_ffmpeg_wording() {
+        let cases = [
+            // libcurl (Windows build); a refused login on an HTTPS tunnel.
+            (
+                "curl",
+                "error: Could not connect to server",
+                Some(NetError::Connect),
+            ),
+            (
+                "curl",
+                "error: Could not resolve hostname",
+                Some(NetError::Resolve),
+            ),
+            (
+                "curl",
+                "error: Could not resolve proxy name",
+                Some(NetError::Connect),
+            ),
+            ("curl", "HTTP error 407", Some(NetError::ProxyLogin)),
+            // FFmpeg's HTTP (Linux builds).
+            (
+                "ffmpeg",
+                "http: HTTP error 407 Proxy Authentication Required",
+                Some(NetError::ProxyLogin),
+            ),
+            (
+                "ffmpeg",
+                "httpproxy: HTTP error 407 Proxy Authentication Required",
+                Some(NetError::ProxyLogin),
+            ),
+            (
+                "ffmpeg",
+                "tcp: Failed to resolve hostname tv.example: Name or service not known",
+                Some(NetError::Resolve),
+            ),
+            (
+                "ffmpeg",
+                "tcp: Connection to tcp://127.0.0.1:9 failed: Connection refused",
+                Some(NetError::Connect),
+            ),
+            // Other parts of mpv, and lines that are no errors.
+            ("ytdl_hook", "Failed to resolve 'tv.example'", None),
+            ("curl", "Opening https://example.com/live.m3u8", None),
+            ("ffmpeg", "http: HTTP error 404 Not Found", None),
+        ];
+        for (prefix, text, want) in cases {
+            assert_eq!(net_error(prefix, text), want, "{prefix}: {text}");
+        }
+    }
+
+    #[test]
+    fn network_failures_name_the_route() {
+        let text = |net, route| failure_text("loading failed", None, Some(net), route, false);
+        let login = text(NetError::ProxyLogin, Route::HttpProxy);
+        assert!(
+            login.contains("rejected") && login.contains("Settings → Network"),
+            "{login}"
+        );
+        assert!(text(NetError::Connect, Route::HttpProxy).contains("proxy"));
+        assert!(text(NetError::Resolve, Route::HttpProxy).contains("proxy"));
+        assert!(text(NetError::Resolve, Route::SocksProxy).contains("SOCKS"));
+        assert!(text(NetError::Connect, Route::SocksProxy).contains("SOCKS"));
+        assert!(!text(NetError::Resolve, Route::Direct).contains("proxy"));
+        assert!(text(NetError::Connect, Route::Direct).contains("internet"));
+        // An HTTP 407 alone means the same as the log line.
+        assert_eq!(
+            failure_text("loading failed", Some(407), None, Route::HttpProxy, false),
+            login
+        );
     }
 }

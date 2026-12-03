@@ -86,8 +86,11 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       wrong password (407; saved copy of the list, the HTTPS channel fails
       with mpv's "Could not connect to server") → SOCKS5h (downloads through
       it, test streams fail as expected, HTTPS direct) → HTTP again → none
-      (saved copy, HTTPS direct). The debug log does not say why a saved
-      copy was used.
+      (saved copy, HTTPS direct). Since then a stream that fails names the
+      cause (proxy login refused, no connection through the proxy, SOCKS
+      not used for streams, no internet) from curl's and FFmpeg's log
+      wording, the message over the video wraps, and the debug log says why
+      a saved copy was used. To check on Windows (curl build of mpv).
 
 ## Logos
 
