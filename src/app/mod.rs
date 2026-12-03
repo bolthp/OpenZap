@@ -4,6 +4,7 @@
 mod list;
 mod logo;
 mod palette;
+mod pin;
 mod schedule;
 mod startpos;
 mod view;
@@ -41,6 +42,7 @@ use crate::settings::{self, Outcome, SettingsDraft};
 use crate::video::VideoView;
 use list::ListOverlay;
 use logo::Logos;
+use pin::{AfterPin, PinPrompt};
 use schedule::ScheduleView;
 use view::{BAR_START_SECS, BarState};
 
@@ -154,6 +156,10 @@ enum Action {
         channel: usize,
         minutes: i64,
     },
+    /// Locks or unlocks one channel (parental control).
+    ToggleLock(usize),
+    /// Locks the parental control again, or asks for the PIN to open it.
+    ToggleParentalLock,
 }
 
 /// How often shown stream info is re-read from mpv (bitrate changes), seconds.
@@ -402,6 +408,11 @@ pub struct App {
     failure: Option<String>,
     status: String,
     volume: f64,
+    /// The parental control PIN was entered: locked channels play until
+    /// OpenZap is closed.
+    parental_unlocked: bool,
+    pin_prompt: Option<PinPrompt>,
+    pin_attempts: openzap::parental::Attempts,
     // UI actions are recorded while drawing and applied afterwards.
     pending_play: Option<usize>,
     pending_volume: bool,
@@ -570,6 +581,9 @@ impl App {
             failure: None,
             status: String::new(),
             volume: 80.0,
+            parental_unlocked: false,
+            pin_prompt: None,
+            pin_attempts: Default::default(),
             pending_play: None,
             pending_volume: false,
             pending_save: false,
@@ -905,6 +919,14 @@ impl App {
                 logos.retry_failed();
             }
         }
+        if draft.parental_editable() {
+            let parental = draft.parental_result();
+            if parental.is_on() && (draft.parental_unlocked || !self.config.parental.is_on()) {
+                // Whoever set or entered the PIN has the channels open.
+                self.parental_unlocked = true;
+            }
+            self.config.parental = parental;
+        }
         if draft.playback != self.config.playback {
             let applied = self.player.as_ref().map(|p| p.apply(&draft.playback));
             self.config.playback = draft.playback;
@@ -1098,6 +1120,10 @@ impl App {
 
     /// Plays a channel live.
     fn play(&mut self, idx: usize) {
+        if self.needs_pin(idx) {
+            self.ask_pin(AfterPin::Play(idx));
+            return;
+        }
         let Some(channel) = self.playlist.channels.get(idx) else {
             return;
         };
@@ -1162,6 +1188,13 @@ impl App {
 
     /// Plays channel `idx` from the archive at the moment `at`.
     fn play_archive(&mut self, idx: usize, at: i64, now: i64, time: f64) {
+        if self.needs_pin(idx) {
+            self.ask_pin(AfterPin::PlayArchive {
+                channel: idx,
+                start: at,
+            });
+            return;
+        }
         let list = self.guide.schedule(&self.epg, idx);
         let programme = timeshift::programme_at(&list, at);
         // Templates may want the programme's end; without a guide, now.
@@ -1367,11 +1400,19 @@ impl App {
         let zapping = self.zap.filter(|z| time < z.until);
         let current = zapping.map(|z| z.target).or(self.playing).or(self.selected);
         let pos = current.and_then(|c| self.visible.iter().position(|&i| i == c));
-        let next = match pos {
-            Some(p) => (p as isize + delta).rem_euclid(self.visible.len() as isize) as usize,
+        let n = self.visible.len();
+        let first = match pos {
+            Some(p) => (p as isize + delta).rem_euclid(n as isize) as usize,
             None => 0,
         };
-        let idx = self.visible[next];
+        // Locked channels are skipped (they stay in the list).
+        let step = if delta < 0 { n - 1 } else { 1 };
+        let Some(idx) = (0..n)
+            .map(|k| self.visible[(first + k * step) % n])
+            .find(|&i| !self.needs_pin(i))
+        else {
+            return;
+        };
         self.selected = Some(idx);
         self.scroll_to = Some(idx);
         let until = time + ZAP_SETTLE_SECS;
@@ -1676,7 +1717,7 @@ impl App {
 
     /// Global keyboard shortcuts (ignored while typing in a text field).
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        if self.settings.is_some() || ctx.egui_wants_keyboard_input() {
+        if self.settings.is_some() || self.pin_prompt.is_some() || ctx.egui_wants_keyboard_input() {
             return;
         }
         // An open menu (groups, tracks) takes the keys itself.
@@ -2190,6 +2231,8 @@ impl App {
                     let mut draft =
                         SettingsDraft::new(&self.playlist_input, &self.epg_input, &self.config);
                     draft.cache_size = self.cache_root.as_deref().map(cache::size);
+                    draft.add_groups(&self.groups);
+                    draft.parental_unlocked = self.parental_unlocked;
                     self.settings = Some(draft);
                 }
                 Action::Reload => self.start_load(ctx, Fetch::Download, Fetch::Download),
@@ -2207,6 +2250,8 @@ impl App {
                 }
                 Action::TogglePause => self.toggle_pause(unix_now(), time),
                 Action::SetShift { channel, minutes } => self.set_shift(channel, minutes),
+                Action::ToggleLock(idx) => self.toggle_channel_lock(idx, time),
+                Action::ToggleParentalLock => self.toggle_parental_lock(time),
                 Action::BackToLive => {
                     if let Some(idx) = self.playing.or(self.current) {
                         self.pending_play = Some(idx);
@@ -2564,8 +2609,14 @@ impl eframe::App for App {
                 self.reload_epg = false;
             }
         }
+        if let Some(draft) = &mut self.settings
+            && std::mem::take(&mut draft.unlock_request)
+        {
+            self.ask_pin(AfterPin::Settings);
+        }
         // After the settings, so the built-in browser is drawn over them.
         self.update_file_pick(&ctx);
+        self.pin_dialog(&ctx);
         if let Some(idx) = self.pending_play.take() {
             self.play(idx);
         }
@@ -3648,6 +3699,33 @@ mod tests {
         assert_eq!(
             app.osd.map(|(t, _)| t).as_deref(),
             Some("Picture: Fill (crop)")
+        );
+    }
+
+    #[test]
+    fn settings_set_a_pin_but_change_nothing_while_locked() {
+        let (playlist, epg) = demo_data(0);
+        let mut app = App::new(playlist, epg, vec![]);
+        let mut draft = SettingsDraft::new("", "", &app.config);
+        draft.new_pin = "1234".into();
+        draft.repeat_pin = "1234".into();
+        draft.parental.locked_groups.insert("Movies".into());
+        app.apply_settings(draft);
+        assert!(app.config.parental.pin_matches("1234"));
+        assert!(
+            app.parental_unlocked,
+            "who set the PIN has the channels open"
+        );
+        assert!(app.is_locked(1));
+
+        app.parental_unlocked = false;
+        let mut draft = SettingsDraft::new("", "", &app.config);
+        draft.parental.locked_groups.clear();
+        draft.turn_off = true;
+        app.apply_settings(draft);
+        assert!(
+            app.config.parental.is_on() && app.is_locked(1),
+            "locked: unchanged"
         );
     }
 

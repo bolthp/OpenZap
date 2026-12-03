@@ -20,6 +20,8 @@ pub const FILE: &str = "\u{E230}";
 pub const FOLDER: &str = "\u{E24A}";
 pub const GEAR: &str = "\u{E272}";
 pub const LIST: &str = "\u{E2F0}";
+pub const LOCK: &str = "\u{E2FA}";
+pub const LOCK_OPEN: &str = "\u{E306}";
 pub const PAUSE: &str = "\u{E39E}";
 pub const PLAY: &str = "\u{E3D0}";
 pub const POWER: &str = "\u{E3DA}";
@@ -91,6 +93,8 @@ mod tests {
             FOLDER,
             GEAR,
             LIST,
+            LOCK,
+            LOCK_OPEN,
             PAUSE,
             PLAY,
             POWER,
@@ -107,7 +111,7 @@ mod tests {
         ] {
             assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, icon)), "{icon:?}");
         }
-        assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, "Канал 1 · ★ –")));
+        assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, "Канал 1 · ★ – ⌫")));
     }
 
     #[test]

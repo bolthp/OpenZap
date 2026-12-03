@@ -15,6 +15,7 @@ Desktop IPTV player for Windows, Linux and macOS: HLS/HTTP streams, M3U playlist
 - Downloaded playlists and guides are saved: update them on every start, once
   a day or only on demand; the saved copy is used when the server is down
 - Search, filter by group, favorites
+- Parental control: a PIN for chosen groups and channels
 - "On air now" and "next" for every channel
 - Video plays inside the main window (libmpv, OpenGL)
 - Channel list on the left or right (or hidden); the programme guide and the
@@ -131,6 +132,16 @@ The Flatpak keeps all of this in `~/.var/app/io.github.bolthp.OpenZap/`
 settings of the tar.gz build, if there are any. It can read files in your home
 folder; choose files elsewhere with **Browse…**.
 
+**Parental control** (Settings → Parental control): set a PIN of 4–8 digits
+and tick the groups to lock; single channels are locked from their
+right-click menu. Locked channels keep a lock icon in the list, are skipped by
+`↑`/`↓` and `PageUp`/`PageDown`, and ask for the PIN when opened (a keypad
+is there for touch screens and gamepads). Once it is entered, all of them stay
+open until OpenZap is closed or the lock button above the list is clicked.
+Five wrong PINs in a row pause the prompt for 30 seconds. The config file keeps
+only a hash of the PIN; this keeps children out, but anyone who can edit the
+file can turn parental control off.
+
 In Steam Deck's Game Mode the system cannot show an "Open file" dialog, so
 **Browse…** opens OpenZap's own file browser there (touch, or arrow keys,
 `Enter`, `Backspace` for the folder above, `Esc`). It only sees the home
@@ -141,7 +152,7 @@ the browser on any system.
 
 | Key | Action |
 |---|---|
-| click / double-click a channel | select / play it (right-click: favorites) |
+| click / double-click a channel | select / play it (right-click: favorites, lock) |
 | digits | jump to the channel with that number (`tvg-chno`, or its position) |
 | `Backspace` | back to the previous channel |
 | `PageUp` / `PageDown` | previous / next channel |

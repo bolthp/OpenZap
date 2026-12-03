@@ -4,6 +4,7 @@ use eframe::egui;
 use openzap::cache;
 use openzap::config::{Config, SCALES, Theme, UpdatePolicy};
 use openzap::lang;
+use openzap::parental::{self, Parental};
 use openzap::player::{Deinterlace, HardwareDecoding, PlaybackSettings};
 use openzap::proxy::{Protocol, ProxyUrl};
 
@@ -32,6 +33,19 @@ pub struct SettingsDraft {
     pub pick_request: Option<PickTarget>,
     /// A file dialog is open (the browse buttons are disabled meanwhile).
     pub picking: bool,
+    /// Parental control as it will be saved (the PIN apart).
+    pub parental: Parental,
+    /// Groups to offer for locking: the playlist's and those locked.
+    pub groups: Vec<String>,
+    /// The PIN was entered, so parental control can be changed.
+    pub parental_unlocked: bool,
+    /// A new PIN, typed twice (empty: keep the current one).
+    pub new_pin: String,
+    pub repeat_pin: String,
+    /// Forget the PIN: parental control off.
+    pub turn_off: bool,
+    /// "Unlock" was clicked; the app asks for the PIN.
+    pub unlock_request: bool,
 }
 
 impl SettingsDraft {
@@ -53,7 +67,37 @@ impl SettingsDraft {
             clear_cache: false,
             pick_request: None,
             picking: false,
+            parental: config.parental.clone(),
+            groups: config.parental.locked_groups.iter().cloned().collect(),
+            parental_unlocked: false,
+            new_pin: String::new(),
+            repeat_pin: String::new(),
+            turn_off: false,
+            unlock_request: false,
         }
+    }
+
+    /// Offers the playlist's groups for locking too.
+    pub fn add_groups(&mut self, groups: &[String]) {
+        self.groups.extend(groups.iter().cloned());
+        self.groups.sort();
+        self.groups.dedup();
+    }
+
+    /// Parental control can be edited: no PIN yet, or it was entered.
+    pub fn parental_editable(&self) -> bool {
+        !self.parental.is_on() || self.parental_unlocked
+    }
+
+    /// Parental control as it is to be saved, with the new PIN.
+    pub fn parental_result(&self) -> Parental {
+        let mut result = self.parental.clone();
+        if self.turn_off {
+            result.pin_hash = None;
+        } else if parental::is_valid_pin(&self.new_pin) && self.new_pin == self.repeat_pin {
+            result.pin_hash = Some(parental::hash_pin(&self.new_pin));
+        }
+        result
     }
 }
 
@@ -71,9 +115,22 @@ impl SettingsDraft {
             .map(|e| e.to_string())
     }
 
+    /// Why the new PIN cannot be used, if it cannot.
+    pub fn pin_error(&self) -> Option<&'static str> {
+        if self.turn_off || (self.new_pin.is_empty() && self.repeat_pin.is_empty()) {
+            None
+        } else if !parental::is_valid_pin(&self.new_pin) {
+            Some("The PIN needs 4 to 8 digits")
+        } else if self.new_pin != self.repeat_pin {
+            Some("The two PINs differ")
+        } else {
+            None
+        }
+    }
+
     /// Everything can be saved.
     pub fn is_valid(&self) -> bool {
-        self.proxy_error().is_none() && self.lang_error().is_none()
+        self.proxy_error().is_none() && self.lang_error().is_none() && self.pin_error().is_none()
     }
 }
 
@@ -295,6 +352,8 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
          hours of the past, which uses less memory.",
     );
 
+    parental_section(ui, draft);
+
     section(ui, "Interface");
     egui::Grid::new("settings-interface")
         .num_columns(2)
@@ -395,6 +454,83 @@ fn section(ui: &mut egui::Ui, title: &str) {
     ui.add_space(2.0);
 }
 
+fn parental_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    section(ui, "Parental control");
+    if !draft.parental_editable() {
+        ui.horizontal(|ui| {
+            ui.label("Locked groups and channels need the PIN.");
+            if ui.button("Unlock to change…").clicked() {
+                draft.unlock_request = true;
+            }
+        });
+        return;
+    }
+    let on = draft.parental.is_on();
+    egui::Grid::new("settings-parental")
+        .num_columns(2)
+        .spacing([12.0, 8.0])
+        .show(ui, |ui| {
+            ui.label(if on { "New PIN" } else { "PIN" });
+            ui.add_enabled(
+                !draft.turn_off,
+                pin_field(
+                    &mut draft.new_pin,
+                    if on { "empty: keep" } else { "4–8 digits" },
+                ),
+            );
+            ui.end_row();
+            ui.label("Repeat the PIN");
+            ui.add_enabled(!draft.turn_off, pin_field(&mut draft.repeat_pin, ""));
+            ui.end_row();
+        });
+    for pin in [&mut draft.new_pin, &mut draft.repeat_pin] {
+        pin.retain(|c| c.is_ascii_digit());
+    }
+    if let Some(error) = draft.pin_error() {
+        ui.colored_label(ui.visuals().error_fg_color, error);
+    }
+    if on {
+        ui.checkbox(
+            &mut draft.turn_off,
+            "Turn parental control off (forget the PIN)",
+        );
+    }
+    if !draft.groups.is_empty() {
+        ui.add_space(4.0);
+        ui.label("Locked groups");
+        egui::ScrollArea::vertical()
+            .id_salt("locked-groups")
+            .max_height(160.0)
+            .show(ui, |ui| {
+                for group in &draft.groups {
+                    let mut locked = draft.parental.locked_groups.contains(group);
+                    if ui.checkbox(&mut locked, group.as_str()).changed() {
+                        if locked {
+                            draft.parental.locked_groups.insert(group.clone());
+                        } else {
+                            draft.parental.locked_groups.remove(group);
+                        }
+                    }
+                }
+            });
+    }
+    ui.small(
+        "Locked channels keep a lock in the list, are skipped when switching channels \
+         and play only after the PIN is entered; then all of them stay open until \
+         OpenZap is closed or the lock button above the list is clicked. Single \
+         channels: right-click one in the list. The PIN keeps children out; it is \
+         no protection against someone who can edit the settings file.",
+    );
+}
+
+fn pin_field<'a>(pin: &'a mut String, hint: &'a str) -> egui::TextEdit<'a> {
+    egui::TextEdit::singleline(pin)
+        .password(true)
+        .char_limit(parental::MAX_PIN_LEN)
+        .hint_text(hint)
+        .desired_width(120.0)
+}
+
 fn scale_label(percent: u32) -> String {
     format!("{percent} %")
 }
@@ -480,6 +616,40 @@ mod tests {
         // The contents do not fit the smallest window: there they scroll.
         let low = dialog_rect(egui::vec2(720.0, 480.0));
         assert!(low.height() < tall.height());
+    }
+
+    #[test]
+    fn a_new_pin_is_checked_and_hashed() {
+        let mut draft = SettingsDraft::new("", "", &Config::default());
+        assert!(draft.parental_editable(), "no PIN yet");
+        draft.new_pin = "12".into();
+        assert_eq!(draft.pin_error(), Some("The PIN needs 4 to 8 digits"));
+        draft.new_pin = "1234".into();
+        draft.repeat_pin = "1243".into();
+        assert_eq!(draft.pin_error(), Some("The two PINs differ"));
+        assert!(!draft.is_valid());
+        draft.repeat_pin = "1234".into();
+        assert!(draft.is_valid());
+        assert!(draft.parental_result().pin_matches("1234"));
+    }
+
+    #[test]
+    fn parental_control_is_read_only_until_unlocked() {
+        let mut config = Config::default();
+        config.parental.pin_hash = Some(parental::hash_pin("1234"));
+        config.parental.locked_groups.insert("Adult".into());
+        let mut draft = SettingsDraft::new("", "", &config);
+        draft.add_groups(&["News".into(), "Adult".into()]);
+        assert_eq!(draft.groups, ["Adult", "News"]);
+        assert!(!draft.parental_editable());
+        draft.parental_unlocked = true;
+        assert!(draft.parental_editable());
+        // An empty new PIN keeps the old one; turning off forgets it.
+        assert!(draft.parental_result().pin_matches("1234"));
+        draft.new_pin = "x".into();
+        draft.turn_off = true;
+        assert!(draft.is_valid());
+        assert!(!draft.parental_result().is_on());
     }
 
     #[test]

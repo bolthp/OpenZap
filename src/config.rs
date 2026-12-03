@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::parental::Parental;
 use crate::player::{AspectMode, Deinterlace, HardwareDecoding, PlaybackSettings};
 
 /// Which side of the window the channel list is on.
@@ -198,6 +199,7 @@ pub struct Config {
     pub channel_deinterlace: BTreeMap<String, Deinterlace>,
     /// Guide time shift chosen for a channel (by `Channel::key`), minutes.
     pub channel_shift: BTreeMap<String, i64>,
+    pub parental: Parental,
     /// Proxy server as typed in the settings (see `proxy::ProxyUrl`);
     /// may contain a password.
     pub proxy: Option<String>,
@@ -222,6 +224,7 @@ impl Default for Config {
             channel_aspect: BTreeMap::new(),
             channel_deinterlace: BTreeMap::new(),
             channel_shift: BTreeMap::new(),
+            parental: Parental::default(),
             proxy: None,
         }
     }
@@ -361,6 +364,13 @@ impl Config {
                         );
                     }
                 }
+                "pin_hash" if !value.is_empty() => cfg.parental.pin_hash = Some(value.to_string()),
+                "locked_group" if !value.is_empty() => {
+                    cfg.parental.locked_groups.insert(value.to_string());
+                }
+                "locked_channel" if !value.is_empty() => {
+                    cfg.parental.locked_channels.insert(value.to_string());
+                }
                 "theme" => {
                     if let Some(&t) = Theme::ALL.iter().find(|t| t.key() == value) {
                         cfg.view.theme = t;
@@ -453,6 +463,15 @@ impl Config {
         }
         for (key, minutes) in &self.channel_shift {
             out.push_str(&format!("channel_shift={minutes} {}\n", one_line(key)));
+        }
+        if let Some(hash) = &self.parental.pin_hash {
+            out.push_str(&format!("pin_hash={}\n", one_line(hash)));
+        }
+        for group in &self.parental.locked_groups {
+            out.push_str(&format!("locked_group={}\n", one_line(group)));
+        }
+        for key in &self.parental.locked_channels {
+            out.push_str(&format!("locked_channel={}\n", one_line(key)));
         }
         for (key, mode) in &self.channel_deinterlace {
             out.push_str(&format!(
@@ -606,6 +625,11 @@ mod tests {
             ]
             .into(),
             channel_deinterlace: [("Sport = One HD".to_string(), Deinterlace::On)].into(),
+            parental: Parental {
+                pin_hash: Some(crate::parental::hash_pin("1234")),
+                locked_groups: ["Adult = 18+".to_string()].into(),
+                locked_channels: ["film.example".to_string()].into(),
+            },
             channel_shift: [("Sport = One HD".to_string(), -65)].into(),
             proxy: Some("socks5://user:fakepass@proxy.example.com:1080".into()),
         };

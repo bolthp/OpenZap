@@ -154,6 +154,22 @@ impl App {
                 {
                     self.actions.push(Action::OpenSettings);
                 }
+                if self.config.parental.is_on() {
+                    let (icon, hint) = if self.parental_unlocked {
+                        (
+                            icons::LOCK_OPEN,
+                            "Locked channels are open: click to lock them again",
+                        )
+                    } else {
+                        (
+                            icons::LOCK,
+                            "Locked channels need the PIN: click to open them",
+                        )
+                    };
+                    if ui.add(icons::button(icon)).on_hover_text(hint).clicked() {
+                        self.actions.push(Action::ToggleParentalLock);
+                    }
+                }
                 let can_reload = self.loading.is_none() && !self.playlist_input.trim().is_empty();
                 if ui
                     .add_enabled(can_reload, icons::button(icons::ARROWS_CLOCKWISE))
@@ -256,6 +272,7 @@ impl App {
         let mut clicked = None;
         let mut play = None;
         let mut favorite = None;
+        let mut lock_toggle = None;
         let out = scroll.show_rows(ui, row_height, self.visible.len(), |ui, range| {
             for &idx in &self.visible[range] {
                 let response = self.channel_row(ui, idx, row_height, now);
@@ -266,6 +283,8 @@ impl App {
                     play = Some(idx);
                 }
                 let is_favorite = self.is_favorite(idx);
+                let parental_on = self.config.parental.is_on();
+                let is_locked = self.is_locked(idx);
                 response.context_menu(|ui| {
                     let label = if is_favorite {
                         "Remove from favorites"
@@ -274,6 +293,18 @@ impl App {
                     };
                     if ui.button(label).clicked() {
                         favorite = Some(idx);
+                        ui.close();
+                    }
+                    let label = if is_locked {
+                        format!("{} Unlock channel", icons::LOCK_OPEN)
+                    } else {
+                        format!("{} Lock channel", icons::LOCK)
+                    };
+                    let lock = ui
+                        .add_enabled(parental_on, egui::Button::new(label))
+                        .on_disabled_hover_text("Set a PIN in Settings → Parental control first");
+                    if lock.clicked() {
+                        lock_toggle = Some(idx);
                         ui.close();
                     }
                 });
@@ -298,6 +329,9 @@ impl App {
         }
         if let Some(idx) = favorite {
             self.actions.push(Action::ToggleFavorite(idx));
+        }
+        if let Some(idx) = lock_toggle {
+            self.actions.push(Action::ToggleLock(idx));
         }
     }
 
@@ -383,6 +417,18 @@ impl App {
             let star = painter.layout_no_wrap(format!("{} ", icons::STAR), body.clone(), STAR);
             let width = star.size().x;
             painter.galley(egui::pos2(x, inner.top()), star, STAR);
+            x += width;
+        }
+        if self.is_locked(idx) {
+            // Open lock while the PIN has been entered.
+            let icon = if self.parental_unlocked {
+                icons::LOCK_OPEN
+            } else {
+                icons::LOCK
+            };
+            let lock = painter.layout_no_wrap(format!("{icon} "), body.clone(), weak);
+            let width = lock.size().x;
+            painter.galley(egui::pos2(x, inner.top()), lock, weak);
             x += width;
         }
         // Archive mark at the right end of the name line.

@@ -34,7 +34,15 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       Windows. Xtream Codes (`/timeshift/<user>/<pass>/<min>/<Y-m-d:H-M>/<id>`)
       is not supported yet: the server's time zone is unclear.
 - [ ] Several playlists (providers) at once.
-- [ ] Parental control: PIN for chosen groups/channels.
+- [x] Parental control (0.7.2): PIN (4–8 digits, stored as a hash) for
+      chosen groups (settings) and channels (right-click). Locked channels
+      show a lock, are skipped when zapping and ask for the PIN (keypad for
+      touch/gamepad); then all stay open until OpenZap is closed or the lock
+      button above the list is clicked. 5 wrong PINs pause it for 30 s.
+      Checked in WSL: prompt on start for a locked last channel, wrong and
+      right PIN, re-locking stops the channel, unlocking the settings
+      section over the settings dialog, locking a channel from its menu.
+      Not yet tried with a gamepad (D-pad through the keypad) or on Windows.
 - [ ] Picture-in-picture (second player instance) — later.
 
 ## Interface
