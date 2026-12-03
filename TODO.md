@@ -18,7 +18,7 @@ Backlog, roughly in priority order. Move items to a commit message when done.
       llvmpipe now). 0.7.0 on Ubuntu 26.04, laptop with AMD integrated +
       NVIDIA graphics (2026-12-03): the AMD iGPU decodes, the
       info shows `vaapi` (zero-copy), picture clean; the same laptop on
-      Windows shows `nvdec`. Still to see on the Deck (Game Mode is X11).
+      Windows shows `nvdec`. Steam Deck, 0.7.0 (2026-12-03): `vaapi` too.
 - [x] Themes (0.7.0) all checked on Ubuntu (2026-12-03); Graphite is the
       user's choice, the app icon now follows it (graphite, yellow bolt).
 
@@ -117,7 +117,7 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       View + Menu quit confirmed. Holding ↓ on the video opened 10 streams
       a second: switches in quick succession now play only where they stop.
       0.6.1 confirmed on the Deck (debounced zapping).
-- [ ] List flicker on the Deck: 0.6.1 flickered only at the last
+- [x] List flicker on the Deck: 0.6.1 flickered only at the last
       channels; with the clamp in 0.6.2 the selected row always sits at the
       bottom and flickers on every move (Deck, 2026-11-27). Not reproduced
       on WSL (docked and overlay, 100 % and 75 %) nor in a headless test
@@ -128,7 +128,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       tap leaves the (hidden) pointer over the list, and rows moved there by
       the keys flicker; with the pointer moved off the list all is fine. Fix:
       no row hover highlight after a key scroll until the pointer moves or
-      presses. Needs a Deck check.
+      presses. Fixed in 0.7.0 (Deck, 2026-12-03): pointer left over the
+      list, D-pad up and down, no flicker.
 - [x] Settings dialog with a gamepad (0.6.0, Deck): D-pad moves between
       fields, A toggles/opens, B cancels, the focus outline is visible.
 - [x] Interface scale (settings, `Ctrl` + `+`/`-`/`0`, 75–200 %) works on
