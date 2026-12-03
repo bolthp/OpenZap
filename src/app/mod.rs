@@ -477,6 +477,8 @@ pub struct App {
     on_top_applied: Option<bool>,
     /// Short on-screen message and the input time (seconds) it expires at.
     osd: Option<(String, f64)>,
+    /// The settings page shown last, to open there again.
+    settings_tab: settings::Tab,
     info: InfoOverlay,
     favorites_only: bool,
     /// EPG matching and now/next lookup; rebuilt whenever playlist or EPG change.
@@ -617,6 +619,7 @@ impl App {
             fullscreen: false,
             list_overlay: ListOverlay::default(),
             osd: None,
+            settings_tab: settings::Tab::default(),
             info: InfoOverlay::default(),
             favorites_only: false,
             guide,
@@ -1465,6 +1468,12 @@ impl App {
                 pad::Command::VolumeUp => self.change_volume(VOLUME_STEP, time),
                 pad::Command::VolumeDown => self.change_volume(-VOLUME_STEP, time),
                 pad::Command::Quit => self.quit(ctx, "gamepad"),
+                // Not while a dialog is open: it would change under it.
+                pad::Command::Provider(step) => {
+                    if self.settings.is_none() && self.pin_prompt.is_none() {
+                        self.cycle_provider(ctx, step.into(), time);
+                    }
+                }
                 pad::Command::Key { .. } => {}
             }
         }
@@ -1822,6 +1831,14 @@ impl App {
         }
         if pressed(egui::Key::S) {
             self.next_subtitle(time);
+        }
+        if pressed(egui::Key::P) {
+            let step = if ctx.input(|i| i.modifiers.shift) {
+                -1
+            } else {
+                1
+            };
+            self.cycle_provider(ctx, step, time);
         }
         if pressed(egui::Key::Enter) {
             match self.digits.finish(time, true) {
@@ -2237,6 +2254,7 @@ impl App {
                     draft.cache_size = self.cache_root.as_deref().map(cache::size);
                     draft.add_groups(&self.groups);
                     draft.parental_unlocked = self.parental_unlocked;
+                    draft.tab = self.settings_tab;
                     self.settings = Some(draft);
                 }
                 Action::Reload => self.start_load(ctx, Fetch::Download, Fetch::Download),
@@ -2605,6 +2623,9 @@ impl eframe::App for App {
             && let Some(outcome) = settings::show(&ctx, draft)
         {
             let draft = self.settings.take();
+            if let Some(d) = &draft {
+                self.settings_tab = d.tab;
+            }
             if let (Outcome::Save, Some(draft)) = (outcome, draft) {
                 if self.apply_settings(draft) {
                     self.load_by_policy(&ctx);

@@ -44,7 +44,9 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       WSL (2026-12-03): add and name a provider, save switches to it,
       picker switches back and forth, favorites and last channel per
       provider, config written in blocks.
-  - [ ] Switch providers from the keyboard or gamepad (only the mouse so far).
+  - [x] From the keyboard (`P` / `Shift+P`) and gamepad (View + LB / RB,
+        View then does not toggle the list), with an OSD naming the
+        provider. Checked in WSL: `P` switches. Gamepad not tried yet.
 - [x] Parental control (0.8.0): PIN (4–8 digits, stored as a hash) for
       chosen groups (settings) and channels (right-click). Locked channels
       show a lock, are skipped when zapping and ask for the PIN (keypad for
@@ -62,6 +64,13 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       (font files in assets/fonts; the egui-phosphor crate lags behind egui),
       flat icon buttons, themes Dark Modern / Graphite / Mono / Light (bar
       over the video stays dark). Checked in WSL on all four themes.
+- [x] Settings in pages (tabs): Sources, Playback, Interface, Network,
+      Parental control. PgUp / PgDn or Ctrl+(Shift+)Tab switch pages, so a
+      gamepad's LB / RB do too; a page with an error is shown in red; the
+      dialog keeps one size on every page and opens on the page used last.
+      Checked in WSL (2026-12-03): all pages fit without scrolling on a
+      1600×900 window at WSL's scale, same width on every page, PgDn also
+      from inside a text field, error page in red. Gamepad not tried yet.
 - [ ] Maybe later: hover/press animations (user not sure they want them).
 - [ ] Toolkit question (decided: stay on egui for now). Alternatives looked at:
       Slint (declarative, polished widgets, can render under an OpenGL

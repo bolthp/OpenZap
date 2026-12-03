@@ -5,7 +5,8 @@
 //! Layout (Xbox names; the Steam Deck's buttons are in the same places):
 //! D-pad / left stick: arrows; A: Enter; B: Esc; X: mute; Y: programme
 //! guide; LB / RB: previous / next channel; LT / RT: volume; View: channel
-//! list; Menu: info; View + Menu together: quit.
+//! list; Menu: info; View + Menu together: quit; View + LB / RB: previous /
+//! next provider.
 
 /// A gamepad button, by position (south = A on Xbox pads).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +40,8 @@ pub enum Command {
     VolumeUp,
     VolumeDown,
     Quit,
+    /// Switch to the previous (-1) or next (1) provider.
+    Provider(i8),
 }
 
 /// The keys a gamepad can stand in for.
@@ -113,6 +116,13 @@ impl Pad {
                     self.chord_used = true;
                     out.push(Command::Quit);
                 }
+            }
+            // View held: the bumpers switch providers (and View does not
+            // open the list when let go).
+            Button::LeftBumper | Button::RightBumper if self.select_down => {
+                self.chord_used = true;
+                let step = if button == Button::LeftBumper { -1 } else { 1 };
+                out.push(Command::Provider(step));
             }
             _ => {
                 if let Some(command) = command_for(button) {
@@ -377,5 +387,20 @@ mod tests {
         let mut pad = Pad::new();
         pad.stick(Some(0.9), Some(0.0), 0.0);
         assert_eq!(pad.stick(Some(0.1), Some(-0.9), 0.1), [key(Key::Down)]);
+    }
+
+    #[test]
+    fn view_with_the_bumpers_switches_providers() {
+        let mut pad = Pad::new();
+        assert!(pad.press(Button::Select, 0.0).is_empty());
+        assert_eq!(pad.press(Button::RightBumper, 0.1), [Command::Provider(1)]);
+        assert!(pad.release(Button::RightBumper).is_empty());
+        assert_eq!(pad.press(Button::LeftBumper, 0.2), [Command::Provider(-1)]);
+        assert!(
+            pad.release(Button::Select).is_empty(),
+            "the list stays as it is"
+        );
+        // Without View the bumpers change channels again.
+        assert_eq!(pad.press(Button::RightBumper, 1.0), [key(Key::PageDown)]);
     }
 }

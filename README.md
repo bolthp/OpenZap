@@ -119,11 +119,14 @@ On first start the **Settings** dialog opens: enter the playlist (a URL, or
 a file chosen with **Browse…**) and, optionally, the programme guide. Settings also hold
 how often to update them, hardware decoding, deinterlacing, the network buffer, preferred audio and
 subtitle languages (e.g. `ru, en`) and whether to resume the last channel on start.
+They are grouped on pages (Sources, Playback, Interface, Network, Parental
+control); `PgUp` / `PgDn` or `Ctrl` + `Tab` switch pages, on a gamepad LB / RB.
+A page with something to fix is shown in red, and Save waits until it is fixed.
 
 For more than one provider (another playlist with its guide), add it with
 **+** next to **Provider** in the settings and give it a name; **Save** shows
 the provider chosen there. A list above the channels then switches between
-them; each keeps its own favorites, last channel, locks and per-channel
+them (also `P` / `Shift` + `P`, or View + LB / RB on a gamepad); each keeps its own favorites, last channel, locks and per-channel
 picture, deinterlacing and guide shift. Saved copies make switching quick.
 
 The channel list appears as soon as the playlist is read; a big guide keeps
@@ -186,6 +189,7 @@ the browser on any system.
 | `L` | show / hide the channel list (fullscreen: keep it open) |
 | `A` | next audio track (when the stream has several) |
 | `S` | subtitles: off → each track → off (when the stream has any) |
+| `P` / `Shift` + `P` | next / previous provider (with more than one) |
 | `Z` | picture size of this channel (remembered per channel): auto, 16:9, 4:3, fill (crop), stretch |
 | `D` | deinterlacing of this channel (remembered per channel): auto, on, off |
 | `T` | always on top |
@@ -239,6 +243,8 @@ buttons are in the same places):
 | View (⧉) | channel list (`L`) |
 | Menu (☰) | info (`I`) |
 | View + Menu together | quit |
+| View + LB / RB | previous / next provider |
+| LB / RB in the settings | previous / next page |
 
 **Steam Deck:** in Game Mode, keep the controller layout of the OpenZap
 shortcut at Steam's default *Gamepad* template; a keyboard template (such as

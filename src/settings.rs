@@ -11,6 +11,44 @@ use openzap::proxy::{Protocol, ProxyUrl};
 use crate::filepick::PickTarget;
 use crate::icons;
 
+/// A page of the dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub enum Tab {
+    #[default]
+    Sources,
+    Playback,
+    Interface,
+    Network,
+    Parental,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 5] = [
+        Tab::Sources,
+        Tab::Playback,
+        Tab::Interface,
+        Tab::Network,
+        Tab::Parental,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Tab::Sources => "Sources",
+            Tab::Playback => "Playback",
+            Tab::Interface => "Interface",
+            Tab::Network => "Network",
+            Tab::Parental => "Parental control",
+        }
+    }
+
+    /// The tab `delta` steps away, wrapping around.
+    pub fn step(self, delta: isize) -> Tab {
+        let n = Self::ALL.len() as isize;
+        let i = Self::ALL.iter().position(|&t| t == self).unwrap_or(0) as isize;
+        Self::ALL[(i + delta).rem_euclid(n) as usize]
+    }
+}
+
 /// A provider as edited in the dialog.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProviderDraft {
@@ -42,6 +80,8 @@ pub struct SettingsDraft {
     pub epg: String,
     pub providers: Vec<ProviderDraft>,
     pub editing: usize,
+    /// The page shown.
+    pub tab: Tab,
     pub resume_last: bool,
     pub archive: bool,
     pub playback: PlaybackSettings,
@@ -99,6 +139,7 @@ impl SettingsDraft {
             epg: epg.to_string(),
             providers,
             editing: config.active,
+            tab: Tab::default(),
             resume_last: config.resume_last,
             archive: config.archive,
             playback: config.playback.clone(),
@@ -236,7 +277,17 @@ impl SettingsDraft {
 
     /// Everything can be saved.
     pub fn is_valid(&self) -> bool {
-        self.proxy_error().is_none() && self.lang_error().is_none() && self.pin_error().is_none()
+        Tab::ALL.into_iter().all(|tab| !self.has_error(tab))
+    }
+
+    /// Something on this page keeps Save disabled.
+    pub fn has_error(&self, tab: Tab) -> bool {
+        match tab {
+            Tab::Playback => self.lang_error().is_some(),
+            Tab::Network => self.proxy_error().is_some(),
+            Tab::Parental => self.pin_error().is_some(),
+            Tab::Sources | Tab::Interface => false,
+        }
     }
 }
 
@@ -259,9 +310,12 @@ pub fn show(ctx: &egui::Context, draft: &mut SettingsDraft) -> Option<Outcome> {
 const DIALOG_WIDTH: f32 = 520.0;
 /// Space kept free around the dialog on small windows.
 const DIALOG_MARGIN: f32 = 24.0;
-/// Height of everything but the scrolling part: title, button row and
-/// the dialog's frame.
-const DIALOG_CHROME_HEIGHT: f32 = 110.0;
+/// Height of everything but the scrolling part: title, tabs, button row
+/// and the dialog's frame.
+const DIALOG_CHROME_HEIGHT: f32 = 150.0;
+/// The pages keep this height (if the window allows), so the dialog does
+/// not jump when switching between them.
+const PAGE_HEIGHT: f32 = 400.0;
 /// The scrolling part never gets smaller than this.
 const MIN_BODY_HEIGHT: f32 = 80.0;
 
@@ -283,12 +337,20 @@ fn show_modal(
         ui.set_width(width);
         ui.heading("Settings");
         ui.add_space(8.0);
+        tab_keys(ui, draft);
+        tab_bar(ui, draft);
+        ui.separator();
 
-        // The settings scroll when the window is too low for them; the
-        // title and the buttons stay in view.
+        // A page scrolls when the window is too low for it; the title,
+        // the tabs and the buttons stay in view.
         egui::ScrollArea::vertical()
+            .id_salt(draft.tab)
             .max_height(body_height)
-            .show(ui, |ui| body(ui, draft));
+            .show(ui, |ui| {
+                ui.set_min_height(PAGE_HEIGHT.min(body_height));
+                ui.set_width(ui.available_width());
+                page(ui, draft);
+            });
 
         ui.add_space(12.0);
         ui.separator();
@@ -310,9 +372,63 @@ fn show_modal(
     })
 }
 
-/// The settings themselves (the scrolling part of the dialog).
-fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
-    section(ui, "Sources");
+/// PageUp / PageDown (a gamepad's LB / RB) and Ctrl + (Shift +) Tab
+/// switch pages.
+fn tab_keys(ui: &egui::Ui, draft: &mut SettingsDraft) {
+    use egui::{Key, Modifiers};
+    // With Shift first: Ctrl alone would match Ctrl + Shift too.
+    let step = ui.input_mut(|i| {
+        if i.consume_key(Modifiers::NONE, Key::PageUp)
+            || i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::Tab)
+        {
+            -1
+        } else if i.consume_key(Modifiers::NONE, Key::PageDown)
+            || i.consume_key(Modifiers::CTRL, Key::Tab)
+        {
+            1
+        } else {
+            0
+        }
+    });
+    if step != 0 {
+        draft.tab = draft.tab.step(step);
+    }
+}
+
+/// The page buttons; a page with something to fix is marked.
+fn tab_bar(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    ui.horizontal_wrapped(|ui| {
+        for tab in Tab::ALL {
+            let mut text = egui::RichText::new(tab.label());
+            if draft.has_error(tab) {
+                text = text.color(ui.visuals().error_fg_color);
+            }
+            let button = egui::Button::selectable(draft.tab == tab, text)
+                .min_size(egui::vec2(0.0, ui.spacing().interact_size.y + 6.0));
+            if ui
+                .add(button)
+                .on_hover_text("Pages: PgUp / PgDn or Ctrl+Tab; gamepad: LB / RB")
+                .clicked()
+            {
+                draft.tab = tab;
+            }
+        }
+    });
+}
+
+/// The settings on the page shown.
+fn page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    match draft.tab {
+        Tab::Sources => sources_page(ui, draft),
+        Tab::Playback => playback_page(ui, draft),
+        Tab::Interface => interface_page(ui, draft),
+        Tab::Network => network_page(ui, draft),
+        Tab::Parental => parental_section(ui, draft),
+    }
+}
+
+fn sources_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    ui.add_space(6.0);
     egui::Grid::new("settings-sources")
         .num_columns(2)
         .spacing([12.0, 8.0])
@@ -351,8 +467,8 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
 
     if draft.providers.len() > 1 {
         ui.small(
-            "Save shows the provider chosen here; switch between them above the channel \
-             list. Favorites, locked channels and groups and channel settings are kept \
+            "Save shows the provider chosen here. Switch between them above the channel \
+             list, with P / Shift+P or with View + LB / RB on a gamepad. Favorites, locked channels and groups and channel settings are kept \
              per provider.",
         );
     }
@@ -374,8 +490,10 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
          (also when the server cannot be reached). Local files are read on every start. \
          The reload button in the channel list always downloads.",
     );
+}
 
-    section(ui, "Network");
+fn network_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    section(ui, "Proxy");
     egui::Grid::new("settings-network")
         .num_columns(2)
         .spacing([12.0, 8.0])
@@ -406,7 +524,10 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             );
         }
     }
+    cache_section(ui, draft);
+}
 
+fn playback_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     section(ui, "Playback");
     egui::Grid::new("settings-playback")
         .num_columns(2)
@@ -476,9 +597,12 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
          hours of the past, which uses less memory.",
     );
 
-    parental_section(ui, draft);
+    section(ui, "Startup");
+    ui.checkbox(&mut draft.resume_last, "Resume the last channel on start");
+}
 
-    section(ui, "Interface");
+fn interface_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    section(ui, "Appearance");
     egui::Grid::new("settings-interface")
         .num_columns(2)
         .spacing([12.0, 8.0])
@@ -507,7 +631,9 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             ui.end_row();
         });
     ui.small("Larger for small screens or watching from the couch. Also: Ctrl with + or −.");
+}
 
+fn cache_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     if let Some(size) = draft.cache_size {
         section(ui, "Cache");
         ui.horizontal(|ui| {
@@ -523,55 +649,59 @@ fn body(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             }
         });
     }
+}
 
-    section(ui, "Startup");
-    ui.checkbox(&mut draft.resume_last, "Resume the last channel on start");
+/// Which provider is edited, and buttons to add or remove one.
+fn provider_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
+    // From the right: the buttons, then the list in the room left.
+    let width = ui.available_width();
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, ui.spacing().interact_size.y),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            if ui
+                .add_enabled(draft.providers.len() > 1, icons::button(icons::TRASH))
+                .on_hover_text("Remove this provider with its favorites")
+                .clicked()
+            {
+                draft.remove_provider();
+            }
+            if ui
+                .add(icons::button(icons::PLUS))
+                .on_hover_text("Add a provider: another playlist with its guide")
+                .clicked()
+            {
+                draft.add_provider();
+            }
+            // After the buttons, which may have changed the list.
+            let mut labels: Vec<String> =
+                draft.providers.iter().map(ProviderDraft::label).collect();
+            let current = ProviderDraft {
+                name: draft.name.clone(),
+                playlist: draft.playlist.clone(),
+                ..ProviderDraft::default()
+            };
+            labels[draft.editing] = current.label();
+            let mut chosen = None;
+            egui::ComboBox::from_id_salt("settings-provider")
+                .selected_text(labels[draft.editing].as_str())
+                .width(ui.available_width())
+                .truncate()
+                .show_ui(ui, |ui| {
+                    for (i, label) in labels.iter().enumerate() {
+                        if ui.selectable_label(i == draft.editing, label).clicked() {
+                            chosen = Some(i);
+                        }
+                    }
+                });
+            if let Some(i) = chosen {
+                draft.edit_provider(i);
+            }
+        },
+    );
 }
 
 /// A text field for a path or URL with a "browse" button after it.
-/// Which provider is edited, and buttons to add or remove one.
-fn provider_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
-    ui.horizontal(|ui| {
-        let buttons = 2.0 * (ui.spacing().interact_size.y + 8.0 + ui.spacing().item_spacing.x);
-        let mut labels: Vec<String> = draft.providers.iter().map(ProviderDraft::label).collect();
-        let current = ProviderDraft {
-            name: draft.name.clone(),
-            playlist: draft.playlist.clone(),
-            ..ProviderDraft::default()
-        };
-        labels[draft.editing] = current.label();
-        let mut chosen = None;
-        egui::ComboBox::from_id_salt("settings-provider")
-            .selected_text(labels[draft.editing].as_str())
-            .width((ui.available_width() - buttons).max(40.0))
-            .truncate()
-            .show_ui(ui, |ui| {
-                for (i, label) in labels.iter().enumerate() {
-                    if ui.selectable_label(i == draft.editing, label).clicked() {
-                        chosen = Some(i);
-                    }
-                }
-            });
-        if let Some(i) = chosen {
-            draft.edit_provider(i);
-        }
-        if ui
-            .add(icons::button(icons::PLUS))
-            .on_hover_text("Add a provider: another playlist with its guide")
-            .clicked()
-        {
-            draft.add_provider();
-        }
-        if ui
-            .add_enabled(draft.providers.len() > 1, icons::button(icons::TRASH))
-            .on_hover_text("Remove this provider with its favorites")
-            .clicked()
-        {
-            draft.remove_provider();
-        }
-    });
-}
-
 fn source_field(
     ui: &mut egui::Ui,
     value: &mut String,
@@ -580,23 +710,26 @@ fn source_field(
     request: &mut Option<PickTarget>,
     picking: bool,
 ) {
-    ui.horizontal(|ui| {
-        let button_width = 72.0;
-        ui.add(
-            egui::TextEdit::singleline(value)
-                .hint_text(hint)
-                .desired_width(ui.available_width() - button_width - ui.spacing().item_spacing.x),
-        );
-        let browse = ui
-            .add_enabled(
-                !picking,
-                egui::Button::new("Browse…").min_size(egui::vec2(button_width, 0.0)),
-            )
-            .on_hover_text("Choose a file");
-        if browse.clicked() {
-            *request = Some(target);
-        }
-    });
+    // The button first (from the right), so the field takes what is left
+    // whatever the button's width at this text size.
+    let width = ui.available_width();
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, ui.spacing().interact_size.y),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            let browse = ui
+                .add_enabled(!picking, egui::Button::new("Browse…"))
+                .on_hover_text("Choose a file");
+            if browse.clicked() {
+                *request = Some(target);
+            }
+            ui.add(
+                egui::TextEdit::singleline(value)
+                    .hint_text(hint)
+                    .desired_width(ui.available_width()),
+            );
+        },
+    );
 }
 
 /// "OpenZap 0.4.1", shown at the bottom of the dialog.
@@ -774,18 +907,34 @@ mod tests {
 
     /// Lays the dialog out in a window of `size`; returns its rectangle.
     fn dialog_rect(size: egui::Vec2) -> egui::Rect {
-        let ctx = egui::Context::default();
+        dialog_rect_on(size, Tab::Sources)
+    }
+
+    fn dialog_rect_on(size: egui::Vec2, tab: Tab) -> egui::Rect {
         let mut draft = SettingsDraft::new("", "", &Config::default());
         draft.cache_size = Some(1024); // the "Cache" section is shown too
+        draft.tab = tab;
+        run_frames(&mut draft, size, vec![])
+    }
+
+    /// Draws the dialog for a few frames, `events` in the first; returns
+    /// where it was.
+    fn run_frames(
+        draft: &mut SettingsDraft,
+        size: egui::Vec2,
+        mut events: Vec<egui::Event>,
+    ) -> egui::Rect {
+        let ctx = egui::Context::default();
         let mut rect = egui::Rect::NOTHING;
         // The first frames only measure; the layout settles after that.
         for _ in 0..4 {
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                events: std::mem::take(&mut events),
                 ..Default::default()
             };
             let mut output = ctx.run_ui(input, |ui| {
-                rect = show_modal(ui.ctx(), &mut draft).response.rect;
+                rect = show_modal(ui.ctx(), draft).response.rect;
             });
             output.textures_delta.clear(); // nothing renders them here
         }
@@ -802,10 +951,74 @@ mod tests {
             egui::vec2(360.0, 240.0), // the smallest window at 200 %
         ] {
             let window = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
-            let rect = dialog_rect(size);
-            assert!(rect.is_positive(), "{size:?}: {rect:?}");
-            assert!(window.contains_rect(rect), "{size:?}: {rect:?}");
+            for tab in Tab::ALL {
+                let rect = dialog_rect_on(size, tab);
+                assert!(rect.is_positive(), "{size:?} {tab:?}: {rect:?}");
+                assert!(window.contains_rect(rect), "{size:?} {tab:?}: {rect:?}");
+            }
         }
+    }
+
+    #[test]
+    fn pages_keep_one_height() {
+        for size in [egui::vec2(1920.0, 1200.0), egui::vec2(1067.0, 600.0)] {
+            let rects: Vec<egui::Rect> = Tab::ALL
+                .into_iter()
+                .map(|tab| dialog_rect_on(size, tab))
+                .collect();
+            let same = |a: f32, b: f32| (a - b).abs() < 1.0;
+            assert!(
+                rects
+                    .iter()
+                    .all(|r| same(r.height(), rects[0].height())
+                        && same(r.width(), rects[0].width())),
+                "{size:?}: {rects:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn tabs_cycle_and_wrap() {
+        assert_eq!(Tab::Sources.step(1), Tab::Playback);
+        assert_eq!(Tab::Sources.step(-1), Tab::Parental);
+        assert_eq!(Tab::Parental.step(1), Tab::Sources);
+    }
+
+    #[test]
+    fn page_keys_switch_tabs() {
+        let key = |key, modifiers| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let size = egui::vec2(1280.0, 800.0);
+        let mut draft = SettingsDraft::new("", "", &Config::default());
+        let none = egui::Modifiers::NONE;
+        run_frames(&mut draft, size, vec![key(egui::Key::PageDown, none)]);
+        assert_eq!(draft.tab, Tab::Playback, "RB on a gamepad");
+        run_frames(&mut draft, size, vec![key(egui::Key::PageUp, none)]);
+        assert_eq!(draft.tab, Tab::Sources);
+        let shift_ctrl = egui::Modifiers::CTRL | egui::Modifiers::SHIFT;
+        run_frames(&mut draft, size, vec![key(egui::Key::Tab, shift_ctrl)]);
+        assert_eq!(draft.tab, Tab::Parental);
+        run_frames(
+            &mut draft,
+            size,
+            vec![key(egui::Key::Tab, egui::Modifiers::CTRL)],
+        );
+        assert_eq!(draft.tab, Tab::Sources);
+    }
+
+    #[test]
+    fn pages_with_errors_are_marked() {
+        let mut draft = SettingsDraft::new("", "", &Config::default());
+        assert!(Tab::ALL.into_iter().all(|t| !draft.has_error(t)));
+        draft.proxy = "http://".into();
+        draft.playback.audio_lang = "1".into();
+        assert!(draft.has_error(Tab::Network) && draft.has_error(Tab::Playback));
+        assert!(!draft.has_error(Tab::Sources) && !draft.is_valid());
     }
 
     #[test]

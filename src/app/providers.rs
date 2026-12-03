@@ -36,6 +36,20 @@ impl App {
         self.start_load(ctx, playlist, epg);
     }
 
+    /// The previous (`step` -1) or next (1) provider, wrapping around;
+    /// tells which one it is now.
+    pub(super) fn cycle_provider(&mut self, ctx: &egui::Context, step: isize, time: f64) {
+        let n = self.config.providers.len();
+        if n < 2 {
+            self.show_osd("One provider only: add more in Settings → Sources", time);
+            return;
+        }
+        let next = (self.config.active as isize + step).rem_euclid(n as isize) as usize;
+        self.switch_provider(ctx, next);
+        let label = self.config.provider_labels()[next].clone();
+        self.show_osd(format!("Provider: {label}"), time);
+    }
+
     /// Empties the list and takes the sources of the provider that has
     /// just become active; loading them is up to the caller.
     pub(super) fn show_active_provider(&mut self) {
@@ -184,6 +198,22 @@ mod tests {
         assert_eq!(app.config.providers.len(), 1);
         assert_eq!(app.playlist_input, "/tv/home.m3u");
         assert_eq!(app.config.epg.as_deref(), Some("/tv/home.xml"));
+    }
+
+    #[test]
+    fn providers_are_cycled_with_wrap_around() {
+        let mut app = two_providers();
+        let ctx = egui::Context::default();
+        app.cycle_provider(&ctx, 1, 0.0);
+        assert_eq!(app.config.active, 1);
+        assert_eq!(
+            app.osd.as_ref().map(|(t, _)| t.as_str()),
+            Some("Provider: Home")
+        );
+        app.cycle_provider(&ctx, 1, 0.0);
+        assert_eq!(app.config.active, 0, "wraps around");
+        app.cycle_provider(&ctx, -1, 0.0);
+        assert_eq!(app.config.active, 1);
     }
 
     #[test]

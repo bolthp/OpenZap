@@ -210,7 +210,9 @@ impl App {
                 }
             })
             .response
-            .on_hover_text("Provider (add more in the settings)");
+            .on_hover_text(
+                "Provider: P / Shift+P, gamepad View + LB / RB (add more in the settings)",
+            );
         ui.add_space(4.0);
     }
 
