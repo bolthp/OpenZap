@@ -164,7 +164,9 @@ and tick the groups to lock; single channels are locked from their
 right-click menu. Locked channels keep a lock icon in the list, are skipped by
 `↑`/`↓` and `PageUp`/`PageDown`, and ask for the PIN when opened (a keypad
 is there for touch screens and gamepads). Once it is entered, all of them stay
-open until OpenZap is closed or the lock button above the list is clicked.
+open until a channel without a lock is played or the lock button above the
+list is clicked. After entering or setting the PIN, the parental settings can
+be changed for 15 minutes without asking again.
 Five wrong PINs in a row pause the prompt for 30 seconds. The config file keeps
 only a hash of the PIN; this keeps children out, but anyone who can edit the
 file can turn parental control off.

@@ -757,12 +757,11 @@ fn section(ui: &mut egui::Ui, title: &str) {
 fn parental_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     section(ui, "Parental control");
     if !draft.parental_editable() {
-        ui.horizontal(|ui| {
-            ui.label("Locked groups and channels need the PIN.");
-            if ui.button("Unlock to change…").clicked() {
-                draft.unlock_request = true;
-            }
-        });
+        ui.label(egui::RichText::new("On: a PIN is set").strong());
+        ui.label(locked_summary(&draft.parental));
+        if ui.button("Enter the PIN to change…").clicked() {
+            draft.unlock_request = true;
+        }
         return;
     }
     let on = draft.parental.is_on();
@@ -817,10 +816,32 @@ fn parental_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
     ui.small(
         "Locked channels keep a lock in the list, are skipped when switching channels \
          and play only after the PIN is entered; then all of them stay open until \
-         OpenZap is closed or the lock button above the list is clicked. Single \
+         a channel without a lock is played or the lock button above the list is \
+         clicked. Single \
          channels: right-click one in the list. The PIN keeps children out; it is \
          no protection against someone who can edit the settings file.",
     );
+}
+
+/// What is locked, for the read-only parental page.
+fn locked_summary(parental: &Parental) -> String {
+    let groups = &parental.locked_groups;
+    let channels = parental.locked_channels.len();
+    let mut parts = Vec::new();
+    if !groups.is_empty() {
+        let names: Vec<&str> = groups.iter().map(String::as_str).collect();
+        let noun = if groups.len() == 1 { "group" } else { "groups" };
+        parts.push(format!("{noun} {}", names.join(", ")));
+    }
+    if channels > 0 {
+        let noun = if channels == 1 { "channel" } else { "channels" };
+        parts.push(format!("{channels} single {noun}"));
+    }
+    if parts.is_empty() {
+        "Nothing is locked yet.".to_string()
+    } else {
+        format!("Locked: {}.", parts.join("; "))
+    }
 }
 
 fn pin_field<'a>(pin: &'a mut String, hint: &'a str) -> egui::TextEdit<'a> {
@@ -1056,6 +1077,15 @@ mod tests {
         draft.add_groups(&["News".into(), "Adult".into()]);
         assert_eq!(draft.groups, ["Adult", "News"]);
         assert!(!draft.parental_editable());
+        assert_eq!(locked_summary(&draft.parental), "Locked: group Adult.");
+        draft.parental.locked_channels.insert("a".into());
+        draft.parental.locked_groups.insert("Kids".into());
+        assert_eq!(
+            locked_summary(&draft.parental),
+            "Locked: groups Adult, Kids; 1 single channel."
+        );
+        draft.parental.locked_channels.clear();
+        draft.parental.locked_groups.remove("Kids");
         draft.parental_unlocked = true;
         assert!(draft.parental_editable());
         // An empty new PIN keeps the old one; turning off forgets it.

@@ -1,5 +1,5 @@
 //! Parental control in the app: which channels are locked, and the PIN
-//! prompt that opens them until OpenZap is closed.
+//! prompt that opens them until a channel without a lock is played.
 
 use eframe::egui;
 use openzap::parental::{self, MAX_PIN_LEN};
@@ -56,7 +56,7 @@ impl App {
         })
     }
 
-    /// Locked, and the PIN has not been entered since OpenZap started.
+    /// Locked, and the locked channels are not open (PIN).
     pub(super) fn needs_pin(&self, idx: usize) -> bool {
         !self.parental_unlocked && self.is_locked(idx)
     }
@@ -75,7 +75,23 @@ impl App {
             return;
         }
         self.relock();
+        self.parental_settings_until = None;
         self.show_osd("Locked channels need the PIN again", time);
+    }
+
+    /// The parental settings can be changed without the PIN now.
+    pub(super) fn parental_settings_open(&self, time: f64) -> bool {
+        self.parental_settings_until
+            .is_some_and(|until| time < until)
+    }
+
+    /// Playing a channel without a lock closes the locked ones again, so
+    /// they are not left open for whoever zaps next.
+    pub(super) fn lock_after_open_channel(&mut self, idx: usize) {
+        if self.parental_unlocked && self.config.parental.is_on() && !self.is_locked(idx) {
+            self.parental_unlocked = false;
+            self.dlog("parental control: locked again (channel without a lock)");
+        }
     }
 
     /// Locked channels need the PIN again; a locked one on screen stops.
@@ -124,8 +140,12 @@ impl App {
     }
 
     fn pin_accepted(&mut self, then: AfterPin, time: f64) {
-        self.parental_unlocked = true;
         self.pin_attempts.succeeded();
+        self.parental_settings_until = Some(time + parental::SETTINGS_OPEN_SECS);
+        // The settings' PIN opens only the settings.
+        if then != AfterPin::Settings {
+            self.parental_unlocked = true;
+        }
         self.dlog("parental control: unlocked");
         match then {
             AfterPin::Play(idx) => self.pending_play = Some(idx),
@@ -133,7 +153,10 @@ impl App {
                 self.actions.push(Action::PlayArchive { channel, start });
             }
             AfterPin::Unlock => {
-                self.show_osd("Locked channels are open until OpenZap is closed", time);
+                self.show_osd(
+                    "Locked channels are open until one without a lock is played",
+                    time,
+                );
             }
             AfterPin::ToggleLock(idx) => self.toggle_channel_lock(idx, time),
             AfterPin::Settings => {
@@ -177,7 +200,7 @@ impl App {
         }
         let what = match prompt.then {
             AfterPin::Play(_) | AfterPin::PlayArchive { .. } => "This channel is locked.",
-            AfterPin::Unlock => "Open the locked channels until OpenZap is closed.",
+            AfterPin::Unlock => "Open the locked channels until one without a lock is played.",
             AfterPin::ToggleLock(_) => "Changing locks needs the PIN.",
             AfterPin::Settings => "Changing parental control needs the PIN.",
         };
@@ -313,6 +336,36 @@ mod tests {
         assert!(app.pin_prompt.is_none() && app.parental_unlocked);
         assert_eq!(app.pending_play, Some(1), "plays after the PIN");
         assert!(!app.needs_pin(1), "open until closed");
+    }
+
+    #[test]
+    fn a_channel_without_a_lock_closes_the_locked_ones() {
+        let mut app = locked_app();
+        app.parental_unlocked = true;
+        app.play(1);
+        assert!(app.parental_unlocked, "a locked channel keeps them open");
+        app.play(0);
+        assert!(!app.parental_unlocked);
+        app.play(1);
+        assert_eq!(
+            app.pin_prompt.as_ref().map(|p| p.then),
+            Some(AfterPin::Play(1)),
+            "the PIN again"
+        );
+    }
+
+    #[test]
+    fn the_settings_pin_opens_only_the_settings_for_a_while() {
+        let mut app = locked_app();
+        app.ask_pin(AfterPin::Settings);
+        enter(&mut app, "1234", 100.0);
+        assert!(!app.parental_unlocked, "channels stay locked");
+        assert!(app.parental_settings_open(100.0 + 60.0));
+        assert!(!app.parental_settings_open(100.0 + parental::SETTINGS_OPEN_SECS + 1.0));
+        // The lock button closes the settings as well.
+        app.parental_unlocked = true;
+        app.toggle_parental_lock(101.0);
+        assert!(!app.parental_settings_open(102.0));
     }
 
     #[test]

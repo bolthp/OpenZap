@@ -411,9 +411,12 @@ pub struct App {
     failure: Option<String>,
     status: String,
     volume: f64,
-    /// The parental control PIN was entered: locked channels play until
-    /// OpenZap is closed.
+    /// The parental control PIN was entered: locked channels play until a
+    /// channel without a lock is played or the lock button is clicked.
     parental_unlocked: bool,
+    /// Until when (egui time) the parental settings can be changed without
+    /// the PIN: it was entered or set a moment ago.
+    parental_settings_until: Option<f64>,
     pin_prompt: Option<PinPrompt>,
     pin_attempts: openzap::parental::Attempts,
     // UI actions are recorded while drawing and applied afterwards.
@@ -587,6 +590,7 @@ impl App {
             status: String::new(),
             volume: 80.0,
             parental_unlocked: false,
+            parental_settings_until: None,
             pin_prompt: None,
             pin_attempts: Default::default(),
             pending_play: None,
@@ -899,6 +903,11 @@ impl App {
             lock_now = parental.is_on() && parental != self.config.parental;
             self.config.parental = parental;
         }
+        if lock_now {
+            // Who has just set the PIN may change the settings again.
+            let time = self.ctx.input(|i| i.time);
+            self.parental_settings_until = Some(time + openzap::parental::SETTINGS_OPEN_SECS);
+        }
         self.config.resume_last = draft.resume_last;
         let switched = self.apply_providers(&draft);
         let playlist = self.config.playlist.clone().unwrap_or_default();
@@ -1134,6 +1143,7 @@ impl App {
             self.ask_pin(AfterPin::Play(idx));
             return;
         }
+        self.lock_after_open_channel(idx);
         let Some(channel) = self.playlist.channels.get(idx) else {
             return;
         };
@@ -1205,6 +1215,7 @@ impl App {
             });
             return;
         }
+        self.lock_after_open_channel(idx);
         let list = self.guide.schedule(&self.epg, idx);
         let programme = timeshift::programme_at(&list, at);
         // Templates may want the programme's end; without a guide, now.
@@ -2256,7 +2267,7 @@ impl App {
                         SettingsDraft::new(&self.playlist_input, &self.epg_input, &self.config);
                     draft.cache_size = self.cache_root.as_deref().map(cache::size);
                     draft.add_groups(&self.groups);
-                    draft.parental_unlocked = self.parental_unlocked;
+                    draft.parental_unlocked = self.parental_settings_open(time);
                     draft.tab = self.settings_tab;
                     self.settings = Some(draft);
                 }
@@ -3750,6 +3761,10 @@ mod tests {
             "a new PIN applies right away"
         );
         assert_eq!(app.playing, None, "the locked channel on screen stops");
+        assert!(
+            app.parental_settings_open(0.0),
+            "who set the PIN can open the settings again without it"
+        );
 
         // Saving without parental changes keeps channels opened by the PIN.
         app.parental_unlocked = true;

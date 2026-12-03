@@ -50,8 +50,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
 - [x] Parental control (0.8.0): PIN (4–8 digits, stored as a hash) for
       chosen groups (settings) and channels (right-click). Locked channels
       show a lock, are skipped when zapping and ask for the PIN (keypad for
-      touch/gamepad); then all stay open until OpenZap is closed or the lock
-      button above the list is clicked. 5 wrong PINs pause it for 30 s.
+      touch/gamepad); then all stay open until a channel without a lock is
+      played or the lock button above the list is clicked. 5 wrong PINs pause it for 30 s.
       Checked in WSL: prompt on start for a locked last channel, wrong and
       right PIN, re-locking stops the channel, unlocking the settings
       section over the settings dialog, locking a channel from its menu.
@@ -60,7 +60,19 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       channels played without it until a restart (whoever set the PIN was
       treated as having entered it). Fixed: saving changed parental settings
       locks at once (a locked channel on screen stops); saving without such
-      changes keeps channels opened by the PIN. To retest on Windows.
+      changes keeps channels opened by the PIN.
+      Windows retest (2026-12-03): still "not working": one PIN on start
+      opened all locked channels for the whole session (log: back from
+      open channels to locked ones without a PIN); reopening the settings
+      after saving showed a bare "need the PIN" page that looked like
+      parental control was off. Changed: playing a channel without a lock
+      closes the locked ones again; the settings' PIN opens only the
+      settings; after entering or setting the PIN the settings stay open
+      for 15 minutes; the locked page says "On: a PIN is set" and what is
+      locked. Checked in WSL: settings PIN opened the page but not the
+      channels; saving a new locked group locked it at once and reopening
+      needed no PIN; PIN for a locked channel, then an open one, then a
+      locked one asked again. To retest on Windows.
 - [ ] Picture-in-picture (second player instance) — later.
 
 ## Interface
