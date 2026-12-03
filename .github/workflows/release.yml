@@ -6,15 +6,17 @@ name: Release
 # archives as a dry run: they are kept as workflow artifacts, nothing is
 # published.
 #
-# A push to main that changes the Flatpak manifest (or this file) builds
-# only the Flatpak, to refresh its cache: tag runs cannot see each other's
-# caches, only main's. Path filters do not apply to tags.
+# A push to main that changes the Flatpak manifest, the AppImage script (or
+# this file) builds only the Flatpak and the AppImage, to refresh their
+# caches: tag runs cannot see each other's caches, only main's. Path filters
+# do not apply to tags.
 on:
   push:
     tags: ["v*"]
     branches: [main]
     paths:
       - flatpak/io.github.bolthp.OpenZap.yml
+      - scripts/build-appimage.sh
       - .github/workflows/release.yml
   workflow_dispatch:
 
@@ -154,9 +156,61 @@ jobs:
           path: openzap-${{ env.RELEASE_NAME }}-x86_64.flatpak
           if-no-files-found: error
 
+  # Built on Ubuntu 22.04 like the tar.gz, with its own libmpv (see the script).
+  appimage:
+    name: Build (appimage-x86_64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version (tag must match Cargo.toml and the metainfo)
+        run: echo "RELEASE_NAME=$(scripts/release-name.sh)" >> "$GITHUB_ENV"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $(scripts/build-appimage.sh packages)
+          echo "DEPS_KEY=appimage-libmpv-$(scripts/build-appimage.sh deps-key)" >> "$GITHUB_ENV"
+
+      # libmpv and its libraries (a few minutes to build). Saved from
+      # main only, where every tag run can restore it.
+      - uses: actions/cache/restore@v6
+        id: deps
+        with:
+          path: ~/libmpv
+          key: ${{ env.DEPS_KEY }}
+
+      - name: Build libmpv
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: scripts/build-appimage.sh deps ~/libmpv
+
+      - uses: actions/cache/save@v6
+        if: steps.deps.outputs.cache-hit != 'true' && github.ref_type != 'tag'
+        with:
+          path: ~/libmpv
+          key: ${{ env.DEPS_KEY }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        run: |
+          VERSION="$RELEASE_NAME" scripts/build-appimage.sh package ~/libmpv \
+            target/release/openzap "openzap-$RELEASE_NAME-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage-x86_64
+          path: openzap-${{ env.RELEASE_NAME }}-x86_64.AppImage
+          if-no-files-found: error
+
   publish:
     name: Publish release
-    needs: [build, flatpak]
+    needs: [build, flatpak, appimage]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:

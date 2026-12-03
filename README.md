@@ -77,6 +77,22 @@ To remove it:
 flatpak uninstall --user io.github.bolthp.OpenZap
 ```
 
+### Linux: AppImage
+
+One file with libmpv included, nothing to install; runs on distributions
+from about 2022 on (glibc 2.35, e.g. Ubuntu 22.04, Debian 12, Fedora 36):
+
+```sh
+chmod +x openzap-vX.Y.Z-x86_64.AppImage
+./openzap-vX.Y.Z-x86_64.AppImage
+```
+
+If it stops with a FUSE error, install FUSE (`sudo apt install fuse3` on
+Debian/Ubuntu) or start it with `--appimage-extract-and-run`. Like the tar.gz build it adds itself to
+the application menu on first start (pointing at the AppImage file; start it
+once again after moving the file). Hardware decoding uses the system's
+VA-API drivers; sound goes through PulseAudio (PipeWire systems provide it).
+
 ### Linux: tar.gz
 
 libmpv must be installed (libudev too, which every common distribution has):

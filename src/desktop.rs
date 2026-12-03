@@ -120,6 +120,15 @@ fn quote_exec(path: &str) -> String {
     out
 }
 
+/// The program the entry starts: inside an AppImage the running executable
+/// lies in a temporary mount, so the AppImage file itself (`$APPIMAGE`).
+pub fn launcher(exe: PathBuf, appimage: Option<String>) -> PathBuf {
+    appimage
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or(exe)
+}
+
 /// Writes the entry and icon under `data_home` unless they are already
 /// up to date. Returns true if anything was written.
 pub fn install(data_home: &Path, exe: &Path, icon_png: &[u8]) -> io::Result<bool> {
@@ -232,6 +241,17 @@ mod tests {
         assert_eq!(quote_exec("/a\"b"), "\"/a\\\\\"b\"");
         assert_eq!(quote_exec("/100%"), "\"/100%%\"");
         assert_eq!(quote_exec("/a\nb"), "\"/ab\"");
+    }
+
+    #[test]
+    fn an_appimage_is_started_through_its_file() {
+        let exe = PathBuf::from("/tmp/.mount_OpenZaXYZ/usr/bin/openzap");
+        assert_eq!(
+            launcher(exe.clone(), Some("/home/me/Apps/OpenZap.AppImage".into())),
+            PathBuf::from("/home/me/Apps/OpenZap.AppImage")
+        );
+        assert_eq!(launcher(exe.clone(), None), exe);
+        assert_eq!(launcher(exe.clone(), Some("relative".into())), exe);
     }
 
     #[test]

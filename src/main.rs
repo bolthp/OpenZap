@@ -218,6 +218,7 @@ fn install_desktop_entry(log: Option<&DebugLog>) {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
+    let exe = openzap::desktop::launcher(exe, std::env::var("APPIMAGE").ok());
     let result = openzap::desktop::install(&data_home, &exe, include_bytes!("../assets/icon.png"));
     if let Some(log) = log {
         log.line(&format!("desktop entry: {result:?}"));

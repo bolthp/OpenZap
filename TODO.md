@@ -191,7 +191,16 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       and is judged at reviewer discretion. So the submission (manifest,
       PR text, replies) has to be the author's own work; Claude must not
       prepare or file it.
-- [ ] Maybe an AppImage as well (no runtime download).
+- [x] AppImage (no runtime download): scripts/build-appimage.sh builds
+      libmpv 0.42 / FFmpeg 9.0.2 / libplacebo like the Flatpak, plus newer
+      wayland, libdrm and libva (VA-API drivers from the host), on Ubuntu
+      22.04; release.yml job `appimage` (stack cached from main). Checked
+      locally 2026-12-03: built in an Ubuntu 22.04 rootfs; plays in WSL
+      (Ubuntu, X11) and in the 22.04 rootfs itself (X11, software decoding);
+      menu entry points at the .AppImage file.
+  - [ ] First CI build (release job, cache from main).
+  - [ ] Test on real hardware: VA-API (AMD/Intel), Wayland session, sound
+        (PulseAudio / PipeWire-Pulse), Steam Deck desktop mode.
 - [x] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
       the debug log next to the exe stays writable), Start menu entry,

@@ -195,13 +195,21 @@ fn load_api() -> Result<Api, String> {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from));
-    load_from(LIBRARY_NAMES, exe_dir.as_deref())
+    load_from(LIBRARY_NAMES, &bundle_dirs(exe_dir.as_deref()))
 }
 
-/// Tries each name next to the executable first, then via the system search path.
-pub(super) fn load_from(names: &[&str], exe_dir: Option<&Path>) -> Result<Api, String> {
+/// Where a bundled libmpv may be: next to the executable (zip, tar.gz) or
+/// in `../lib` (AppImage: usr/bin and usr/lib).
+fn bundle_dirs(exe_dir: Option<&Path>) -> Vec<PathBuf> {
+    exe_dir
+        .map(|dir| vec![dir.to_path_buf(), dir.join("..").join("lib")])
+        .unwrap_or_default()
+}
+
+/// Tries each name in `dirs` first, then via the system search path.
+pub(super) fn load_from(names: &[&str], dirs: &[PathBuf]) -> Result<Api, String> {
     for name in names {
-        let candidates = exe_dir
+        let candidates = dirs
             .iter()
             .map(|dir| dir.join(name))
             .chain(std::iter::once(PathBuf::from(name)));
@@ -225,7 +233,7 @@ mod tests {
     fn missing_library_gives_actionable_error() {
         let err = load_from(
             &["definitely-not-libmpv.so"],
-            Some(Path::new("/nonexistent")),
+            &bundle_dirs(Some(Path::new("/nonexistent"))),
         )
         .err()
         .expect("loading must fail");
@@ -234,10 +242,22 @@ mod tests {
     }
 
     #[test]
+    fn bundled_library_is_looked_for_next_to_the_program_and_in_lib() {
+        assert_eq!(
+            bundle_dirs(Some(Path::new("/app/usr/bin"))),
+            [
+                PathBuf::from("/app/usr/bin"),
+                PathBuf::from("/app/usr/bin/../lib")
+            ]
+        );
+        assert!(bundle_dirs(None).is_empty());
+    }
+
+    #[test]
     fn library_without_mpv_symbols_is_reported_incompatible() {
         // libm exists on Linux but certainly has no `mpv_create`.
         if cfg!(target_os = "linux") {
-            let err = load_from(&["libm.so.6"], None).err().expect("must fail");
+            let err = load_from(&["libm.so.6"], &[]).err().expect("must fail");
             assert!(err.contains("incompatible"), "{err}");
         }
     }
