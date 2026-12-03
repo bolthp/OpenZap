@@ -15,7 +15,8 @@ Backlog, roughly in priority order. Move items to a commit message when done.
       `hwdec=auto-safe` can pick `vaapi` instead of `vaapi-copy` (mpv falls
       back to the copy by itself). Checked in WSL: EGL on X11 starts and
       plays (software decoding; WSLg's X server has no DRI3, so GL there is
-      llvmpipe now). 0.7.0 on Ubuntu 26.04, NVIDIA laptop (2026-12-03): the
+      llvmpipe now). 0.7.0 on Ubuntu 26.04, laptop with AMD integrated +
+      NVIDIA graphics (2026-12-03): the AMD iGPU decodes, the
       info shows `vaapi` (zero-copy), picture clean; the same laptop on
       Windows shows `nvdec`. Still to see on the Deck (Game Mode is X11).
 - [x] Themes (0.7.0) all checked on Ubuntu (2026-12-03); Graphite is the
