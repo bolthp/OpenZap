@@ -167,8 +167,10 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
       the debug log next to the exe stays writable), Start menu entry,
       uninstall from Settings → Apps, a newer MSI replaces the old one
-      (fixed `UpgradeCode`). Settings stay in %APPDATA%. Not built or
-      installed yet: needs a CI dry run and an install/upgrade/uninstall
-      test on Windows. Later: a winget manifest; code signing would stop
-      SmartScreen warnings but costs money.
+      (fixed `UpgradeCode`). Settings stay in %APPDATA%. 0.7.0 MSI
+      installed on Windows (2026-12-03): SmartScreen warned (unsigned: "More
+      info" → "Run anyway"), then a quiet install with no questions, Start
+      menu entry with icon ("Recently added"). Not tried yet: upgrade over
+      an older version, uninstall. Later: a winget manifest; code signing
+      would stop SmartScreen warnings but costs money.
 - [ ] macOS build, once someone can test it.
