@@ -90,7 +90,10 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       cause (proxy login refused, no connection through the proxy, SOCKS
       not used for streams, no internet) from curl's and FFmpeg's log
       wording, the message over the video wraps, and the debug log says why
-      a saved copy was used. To check on Windows (curl build of mpv).
+      a saved copy was used. Checked on Windows (2026-12-03): curl logs
+      `HTTP error 407` for HTTP streams and `Could not connect to server`
+      for HTTPS ones through a proxy with a wrong password, `Could not
+      resolve hostname` with SOCKS; all three are recognised.
 
 ## Logos
 

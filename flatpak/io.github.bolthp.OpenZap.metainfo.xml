@@ -40,6 +40,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.7.1" date="2026-12-03">
+      <description>
+        <p>Deinterlacing for interlaced TV channels: on automatically for video marked as interlaced, with a choice in Settings → Playback and the D key to change it for one channel (remembered). When a channel cannot be opened because of the proxy or the connection, the message now says so and where to look; long messages over the video wrap. A new app icon in the Graphite style.</p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-02">
       <description>
         <p>A new look: the Inter font, clear line icons instead of symbols, and four themes in Settings (Dark Modern, Graphite, Mono, Light). On Linux, hardware-decoded video goes straight from the GPU to the screen when the driver allows it, which saves processor time. Windows gets an installer next to the zip. Moving through the channel list with the keys or a gamepad no longer makes a row flicker when a finger or the mouse rests over the list.</p>
