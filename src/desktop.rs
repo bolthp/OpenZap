@@ -244,6 +244,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)] // AppImages are Linux only; "/home/…" is not absolute on Windows
     fn an_appimage_is_started_through_its_file() {
         let exe = PathBuf::from("/tmp/.mount_OpenZaXYZ/usr/bin/openzap");
         assert_eq!(
