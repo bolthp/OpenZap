@@ -56,6 +56,11 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       right PIN, re-locking stops the channel, unlocking the settings
       section over the settings dialog, locking a channel from its menu.
       Not yet tried with a gamepad (D-pad through the keypad) or on Windows.
+      Windows (2026-12-03): after saving a new PIN the locks showed but the
+      channels played without it until a restart (whoever set the PIN was
+      treated as having entered it). Fixed: saving changed parental settings
+      locks at once (a locked channel on screen stops); saving without such
+      changes keeps channels opened by the PIN. To retest on Windows.
 - [ ] Picture-in-picture (second player instance) — later.
 
 ## Interface

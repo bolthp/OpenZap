@@ -74,6 +74,12 @@ impl App {
             self.ask_pin(AfterPin::Unlock);
             return;
         }
+        self.relock();
+        self.show_osd("Locked channels need the PIN again", time);
+    }
+
+    /// Locked channels need the PIN again; a locked one on screen stops.
+    fn relock(&mut self) {
         self.parental_unlocked = false;
         if self
             .playing
@@ -82,7 +88,14 @@ impl App {
         {
             self.stop();
         }
-        self.show_osd("Locked channels need the PIN again", time);
+    }
+
+    /// After saving changed parental settings: the locks apply right away.
+    pub(super) fn lock_parental_now(&mut self) {
+        self.relock();
+        self.dlog("parental control: settings changed, locked");
+        let time = self.ctx.input(|i| i.time);
+        self.show_osd("Parental control is on: locked channels need the PIN", time);
     }
 
     /// Locks or unlocks one channel (needs the PIN).

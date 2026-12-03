@@ -891,12 +891,12 @@ impl App {
     /// changed and must be loaded again.
     fn apply_settings(&mut self, draft: SettingsDraft) -> bool {
         // First, as the locks belong to the provider in use until now.
+        let mut lock_now = false;
         if draft.parental_editable() {
             let parental = draft.parental_result();
-            if parental.is_on() && (draft.parental_unlocked || !self.config.parental.is_on()) {
-                // Whoever set or entered the PIN has the channels open.
-                self.parental_unlocked = true;
-            }
+            // A new PIN or other locks apply at once, so they can be seen
+            // working (the PIN opens them again).
+            lock_now = parental.is_on() && parental != self.config.parental;
             self.config.parental = parental;
         }
         self.config.resume_last = draft.resume_last;
@@ -947,6 +947,9 @@ impl App {
             }
         }
         self.pending_save = true;
+        if lock_now {
+            self.lock_parental_now();
+        }
         (sources_changed || proxy_changed) && !self.playlist_input.is_empty()
     }
 
@@ -3736,13 +3739,24 @@ mod tests {
         draft.new_pin = "1234".into();
         draft.repeat_pin = "1234".into();
         draft.parental.locked_groups.insert("Movies".into());
+        app.playing = Some(1);
+        app.current = Some(1);
+        app.parental_unlocked = true;
         app.apply_settings(draft);
         assert!(app.config.parental.pin_matches("1234"));
-        assert!(
-            app.parental_unlocked,
-            "who set the PIN has the channels open"
-        );
         assert!(app.is_locked(1));
+        assert!(
+            !app.parental_unlocked && app.needs_pin(1),
+            "a new PIN applies right away"
+        );
+        assert_eq!(app.playing, None, "the locked channel on screen stops");
+
+        // Saving without parental changes keeps channels opened by the PIN.
+        app.parental_unlocked = true;
+        let mut draft = SettingsDraft::new("", "", &app.config);
+        draft.parental_unlocked = true;
+        app.apply_settings(draft);
+        assert!(app.parental_unlocked, "nothing changed: still open");
 
         app.parental_unlocked = false;
         let mut draft = SettingsDraft::new("", "", &app.config);
