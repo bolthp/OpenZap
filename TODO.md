@@ -61,8 +61,10 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       marked interlaced, On, Off) and `D` for the channel on screen,
       remembered per channel; the info shows "Deinterlacing: on". Checked in
       WSL with a synthetic 576i MPEG-2 TS (Auto finds it, D switches) and
-      libmpv 0.41; not yet seen on real interlaced channels, nor with
-      hardware decoding (mpv then picks a GPU filter where it has one).
+      libmpv 0.41. Windows + NVIDIA, 0.7.1 with the real playlist
+      (2026-12-03): of 24 channels Auto turned it on for the 2 interlaced
+      ones only, on the GPU (nvdec + `bwdif_cuda`); D cycles On/Off/Auto,
+      a clearly visible difference. Not yet seen with VA-API (Linux, Deck).
 
 ## Network
 
