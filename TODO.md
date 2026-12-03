@@ -89,7 +89,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       buttons switched but never looked pressed (egui draws no frame for a
       selected button whose frame is hidden while inactive). Mute was hard
       to see too: now its button is highlighted with a yellow icon and the
-      volume slider fades while the sound is off. Checked in WSL.
+      volume slider fades while the sound is off. Checked in WSL; Windows
+      (2026-12-03): the buttons are highlighted now.
 - [x] Design pass (VS Code-like, minimal): Inter for text, Phosphor icons
       (font files in assets/fonts; the egui-phosphor crate lags behind egui),
       flat icon buttons, themes Dark Modern / Graphite / Mono / Light (bar
