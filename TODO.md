@@ -198,7 +198,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       locally 2026-12-03: built in an Ubuntu 22.04 rootfs; plays in WSL
       (Ubuntu, X11) and in the 22.04 rootfs itself (X11, software decoding);
       menu entry points at the .AppImage file.
-  - [ ] First CI build (release job, cache from main).
+  - [x] First CI build (2026-12-03, run 47172427446): ~10 min with the
+        libmpv build, stack cached (22 MB); the CI AppImage plays in WSL.
   - [ ] Test on real hardware: VA-API (AMD/Intel), Wayland session, sound
         (PulseAudio / PipeWire-Pulse), Steam Deck desktop mode.
 - [x] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
