@@ -141,9 +141,11 @@ impl App {
 
     fn pin_accepted(&mut self, then: AfterPin, time: f64) {
         self.pin_attempts.succeeded();
-        self.parental_settings_until = Some(time + parental::SETTINGS_OPEN_SECS);
-        // The settings' PIN opens only the settings.
-        if then != AfterPin::Settings {
+        // The settings' PIN opens only the settings, a channel's PIN only
+        // the channels: whoever was let watch must not change the locks.
+        if then == AfterPin::Settings {
+            self.parental_settings_until = Some(time + parental::SETTINGS_OPEN_SECS);
+        } else {
             self.parental_unlocked = true;
         }
         self.dlog("parental control: unlocked");
@@ -334,6 +336,10 @@ mod tests {
         );
         enter(&mut app, "1234", 2.0);
         assert!(app.pin_prompt.is_none() && app.parental_unlocked);
+        assert!(
+            !app.parental_settings_open(3.0),
+            "a channel's PIN does not open the parental settings"
+        );
         assert_eq!(app.pending_play, Some(1), "plays after the PIN");
         assert!(!app.needs_pin(1), "open until closed");
     }

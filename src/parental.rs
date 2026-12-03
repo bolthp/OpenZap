@@ -14,8 +14,8 @@ pub const MAX_FAILURES: u32 = 5;
 /// How long entering is paused after too many wrong PINs, seconds.
 pub const PAUSE_SECS: f64 = 30.0;
 
-/// After the PIN was entered or set, the parental settings stay open this
-/// long (seconds) without asking again.
+/// After the PIN was entered in the settings or a new one was set, the
+/// parental settings stay open this long (seconds) without asking again.
 pub const SETTINGS_OPEN_SECS: f64 = 15.0 * 60.0;
 
 /// 4–8 digits.

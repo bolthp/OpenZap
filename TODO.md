@@ -72,7 +72,14 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       locked. Checked in WSL: settings PIN opened the page but not the
       channels; saving a new locked group locked it at once and reopening
       needed no PIN; PIN for a locked channel, then an open one, then a
-      locked one asked again. To retest on Windows.
+      locked one asked again.
+      Windows retest (2026-12-03): the PIN typed for a locked channel on
+      start also opened the parental settings for 15 minutes, so the PIN
+      could be changed without knowing it (log: channel PIN at 3.7 s,
+      settings changed at 32.9 s). Fixed: only the PIN entered in the
+      settings (or a newly set one) opens them. Checked in WSL: Film opened
+      with the PIN, the settings page still asked for it. To retest on
+      Windows.
 - [ ] Picture-in-picture (second player instance) — later.
 
 ## Interface
