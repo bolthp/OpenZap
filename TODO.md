@@ -253,6 +253,24 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
         libmpv build, stack cached (22 MB); the CI AppImage plays in WSL.
   - [ ] Test on real hardware: VA-API (AMD/Intel), Wayland session, sound
         (PulseAudio / PipeWire-Pulse), Steam Deck desktop mode.
+        Ubuntu 26.04 laptop (2026-12-04, CI AppImage of 562fbc2): starts,
+        is the latest build, parental control works. Problems:
+        - software decoding only (the Flatpak decodes with VA-API there):
+          the host's drivers export only `__vaDriverInit_1_23`, the
+          bundled libva 2.22 looks for 1_22 and older. Fixed: OpenZap
+          loads the host's libva (and -drm/-x11/-wayland) before libmpv
+          when it is at least as new as the bundled one
+          (src/player/libva.rs; the debug log names the choice).
+        - `--debug` wrote the log to ~/.config/openzap (the AppImage's own
+          folder is read-only) without saying so. Fixed: next to the
+          .AppImage file; the path is printed on the terminal.
+        - "xkbcommon: ERROR: ... unrecognized keysym dead_hamza" on start:
+          the bundled libxkbcommon (22.04) is older than the host's
+          Compose files. Fixed: libxkbcommon is no longer bundled.
+        Checked in WSL (Ubuntu, libva 2.23): the process maps the host's
+        libva 2.23 and libxkbcommon, plays; the log lands next to the
+        AppImage. VA-API itself cannot be tried in WSL (no access to the
+        render node). To retest on the laptop.
 - [x] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
       the debug log next to the exe stays writable), Start menu entry,

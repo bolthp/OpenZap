@@ -191,11 +191,22 @@ pub(super) fn api() -> Result<&'static Api, PlayerError> {
         .map_err(|msg| PlayerError::Library(msg.clone()))
 }
 
+/// What was chosen while loading (for the debug log): which libva.
+static LOAD_NOTE: OnceLock<Option<String>> = OnceLock::new();
+
+/// A line for the debug log about loading the library, if any.
+pub fn load_note() -> Option<&'static str> {
+    LOAD_NOTE.get().and_then(|n| n.as_deref())
+}
+
 fn load_api() -> Result<Api, String> {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from));
-    load_from(LIBRARY_NAMES, &bundle_dirs(exe_dir.as_deref()))
+    let dirs = bundle_dirs(exe_dir.as_deref());
+    #[cfg(target_os = "linux")]
+    let _ = LOAD_NOTE.set(super::libva::prefer_host(&dirs));
+    load_from(LIBRARY_NAMES, &dirs)
 }
 
 /// Where a bundled libmpv may be: next to the executable (zip, tar.gz) or

@@ -19,8 +19,11 @@ use std::sync::Arc;
 
 mod ffi;
 mod gl_loader;
+#[cfg(target_os = "linux")]
+mod libva;
 mod render;
 
+pub use ffi::load_note;
 use ffi::{Api, api, sys};
 pub use render::{NativeDisplay, RenderContext};
 

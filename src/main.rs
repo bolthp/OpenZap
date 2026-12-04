@@ -90,19 +90,38 @@ fn session_line(env: impl Fn(&str) -> Option<String>) -> String {
     format!("session: {} -> file dialog: {dialog}", vars.join(" "))
 }
 
-/// Opens the debug log next to the executable (the portable folder), or
-/// in the settings directory, or in the temp directory, whichever works.
+/// Where the debug log may go, in order: next to the AppImage file (its
+/// own folder is read-only), next to the executable (the portable folder),
+/// in the settings directory, in the temp directory.
+fn debug_log_dirs(
+    appimage: Option<PathBuf>,
+    exe_dir: Option<PathBuf>,
+    config_dir: Option<PathBuf>,
+    temp_dir: PathBuf,
+) -> Vec<PathBuf> {
+    let appimage_dir = appimage.and_then(|a| a.parent().map(PathBuf::from));
+    [appimage_dir, exe_dir, config_dir, Some(temp_dir)]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Opens the debug log in the first place that works and says where it is
+/// (on the terminal, if there is one).
 fn open_debug_log() -> Option<Arc<DebugLog>> {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(PathBuf::from));
     let config_dir = openzap::config::default_path().and_then(|p| p.parent().map(PathBuf::from));
-    [exe_dir, config_dir, Some(std::env::temp_dir())]
+    let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
+    debug_log_dirs(appimage, exe_dir, config_dir, std::env::temp_dir())
         .into_iter()
-        .flatten()
         .find_map(|dir| {
             let _ = std::fs::create_dir_all(&dir);
-            DebugLog::create(&dir.join(DEBUG_LOG_NAME)).ok()
+            let path = dir.join(DEBUG_LOG_NAME);
+            let log = DebugLog::create(&path).ok()?;
+            eprintln!("OpenZap: debug log in {}", path.display());
+            Some(log)
         })
         .map(Arc::new)
 }
@@ -240,6 +259,22 @@ fn native_display(cc: &eframe::CreationContext) -> openzap::player::NativeDispla
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_debug_log_goes_next_to_the_appimage_first() {
+        let p = PathBuf::from;
+        let dirs = debug_log_dirs(
+            Some(p("/home/u/Downloads/OpenZap.AppImage")),
+            Some(p("/tmp/.mount_x/usr/bin")),
+            Some(p("/home/u/.config/openzap")),
+            p("/tmp"),
+        );
+        assert_eq!(dirs[0], p("/home/u/Downloads"));
+        assert_eq!(dirs.len(), 4);
+        // Not an AppImage: next to the program first.
+        let dirs = debug_log_dirs(None, Some(p("/opt/openzap")), None, p("/tmp"));
+        assert_eq!(dirs, [p("/opt/openzap"), p("/tmp")]);
+    }
 
     #[test]
     fn position_flag_is_taken_with_its_value() {

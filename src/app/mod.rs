@@ -1116,6 +1116,9 @@ impl App {
                 .push(format!("Cannot set the proxy for streams: {e}"));
         }
         self.dlog("player created, video attached");
+        if let Some(note) = openzap::player::load_note() {
+            self.dlog(note);
+        }
         // Buffering state for the overlay; without it playback still works.
         for (name, kind) in [
             ("paused-for-cache", PropertyKind::Flag),

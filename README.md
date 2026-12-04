@@ -284,7 +284,8 @@ as the starting value.
 Start with `--debug` (on Windows: double-click `openzap-debug.bat`) to write
 `openzap-debug.log` next to the executable (Flatpak: `flatpak run
 io.github.bolthp.OpenZap --debug`, the log goes to
-`~/.var/app/io.github.bolthp.OpenZap/config/openzap/`): GPU and OpenGL version, player
+`~/.var/app/io.github.bolthp.OpenZap/config/openzap/`; AppImage: next to the
+`.AppImage` file; the path is also printed on the terminal): GPU and OpenGL version, player
 events, mpv's messages and a periodic check whether video frames arrive.
 Stream URLs in the log are masked, but it may still contain channel names and
 server host names — look through it before sharing.

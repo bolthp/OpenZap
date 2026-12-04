@@ -36,6 +36,11 @@ LINUXDEPLOY_SHA256=c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270
 APPIMAGE_PLUGIN_URL=https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage
 APPIMAGE_PLUGIN_SHA256=992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3
 
+# The bundled libva, for hosts with an older one. OpenZap loads the host's
+# libva instead when it is at least as new (its drivers need it):
+# BUNDLED_LIBVA in src/player/libva.rs must match (checked by `package`).
+LIBVA_VERSION=2.22.0
+
 # VA-API drivers are looked for where distributions put them.
 VA_DRIVER_DIRS=/usr/lib/x86_64-linux-gnu/dri:/usr/lib64/dri:/usr/lib/dri
 
@@ -95,7 +100,7 @@ deps() {
     meson_build "$src/libdrm" -Dtests=false -Dman-pages=disabled -Dvalgrind=disabled \
         -Dcairo-tests=disabled
 
-    fetch_git https://github.com/intel/libva.git 2.22.0 \
+    fetch_git https://github.com/intel/libva.git "$LIBVA_VERSION" \
         217da1c28336d6a7e9c0c4cb8f1c303968a675f1 "$src/libva"
     meson_build "$src/libva" -Ddriverdir="$VA_DRIVER_DIRS" -Denable_docs=false \
         -Dwith_x11=yes -Dwith_wayland=yes -Dwith_glx=no
@@ -154,6 +159,14 @@ package() {
         "$work/linuxdeploy-plugin-appimage"
     chmod +x "$work/linuxdeploy" "$work/linuxdeploy-plugin-appimage"
 
+    local want have
+    want=$(sed -n 's/.*BUNDLED_LIBVA: u32 = \([0-9]*\);/\1/p' "$root/src/player/libva.rs")
+    have=$(echo "$LIBVA_VERSION" | awk -F. '{ print $2 * 100 + $3 }')
+    if [ "$want" != "$have" ]; then
+        echo "BUNDLED_LIBVA ($want) in src/player/libva.rs does not match libva $LIBVA_VERSION" >&2
+        exit 1
+    fi
+
     local id=io.github.bolthp.OpenZap appdir="$work/AppDir"
     mkdir -p "$appdir/usr/share/metainfo"
     cp "$root/flatpak/$id.metainfo.xml" "$appdir/usr/share/metainfo/$id.appdata.xml"
@@ -170,12 +183,15 @@ package() {
     # the same search path, so ours is used (it is backwards compatible);
     # under X11 the host's EGL may load the older one, which is fine there:
     # libmpv's Wayland code is not used and symbols are bound lazily.
+    # libxkbcommon stays the host's: an older one cannot read the host's
+    # keyboard (Compose) files ("unrecognized keysym" errors, dead keys).
     (cd "$work" &&
         APPIMAGE_EXTRACT_AND_RUN=1 LD_LIBRARY_PATH="$prefix/lib" \
             LDAI_OUTPUT="$output" LINUXDEPLOY_OUTPUT_VERSION="${VERSION:-dev}" \
             ./linuxdeploy --appdir "$appdir" --executable "$binary" \
             --library "$prefix/lib/libmpv.so.2" \
             --library "$prefix/lib/libwayland-client.so.0" \
+            --exclude-library 'libxkbcommon.so*' \
             --desktop-file "$root/flatpak/$id.desktop" --icon-file "$work/$id.png" \
             --output appimage)
 }
