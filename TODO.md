@@ -89,19 +89,22 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
 - [x] Clear button in the search field (2026-12-04): a cross at its right
       end while there is text; it empties the field and shows the whole
       list. Drawn over the field, so the layout does not move. Checked in
-      WSL (long text stops before the cross, hover, click).
+      WSL (long text stops before the cross, hover, click); confirmed on
+      Ubuntu (AppImage, Wayland, 2026-12-04).
 - [x] PIN fields keep the cursor after the last digit (2026-12-04, Windows
       report: the cursor stayed first while digits were added, and
       deleting did not happen at the cursor). The keypad and the digit
       filter changed the text without moving the field's cursor; now the
       prompt and the settings' PIN fields put it at the end every frame.
+      Confirmed on Ubuntu (AppImage, Wayland, 2026-12-04).
 - [x] Toggle buttons show when they are on (2026-12-03, Windows report):
       since the own look (Phosphor icons, 0.7.0) the list, on-top and guide
       buttons switched but never looked pressed (egui draws no frame for a
       selected button whose frame is hidden while inactive). Mute was hard
       to see too: now its button is highlighted with a yellow icon and the
       volume slider fades while the sound is off. Checked in WSL; Windows
-      (2026-12-03): the buttons are highlighted now.
+      (2026-12-03): the buttons are highlighted now; Ubuntu (AppImage,
+      Wayland, 2026-12-04) too.
 - [x] Design pass (VS Code-like, minimal): Inter for text, Phosphor icons
       (font files in assets/fonts; the egui-phosphor crate lags behind egui),
       flat icon buttons, themes Dark Modern / Graphite / Mono / Light (bar
@@ -134,7 +137,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       libmpv 0.41. Windows + NVIDIA, 0.7.1 with the real playlist
       (2026-12-03): of 24 channels Auto turned it on for the 2 interlaced
       ones only, on the GPU (nvdec + `bwdif_cuda`); D cycles On/Off/Auto,
-      a clearly visible difference. Not yet seen with VA-API (Linux, Deck).
+      a clearly visible difference. With VA-API: works in the AppImage on
+      the Ubuntu 26.04 laptop, Wayland (2026-12-04); not yet seen on the Deck.
 
 ## Network
 
@@ -262,7 +266,7 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       menu entry points at the .AppImage file.
   - [x] First CI build (2026-12-03, run 47172427446): ~10 min with the
         libmpv build, stack cached (22 MB); the CI AppImage plays in WSL.
-  - [ ] Test on real hardware: VA-API (AMD/Intel), Wayland session, sound
+  - [x] Test on real hardware: VA-API (AMD/Intel), Wayland session, sound
         (PulseAudio / PipeWire-Pulse), Steam Deck desktop mode.
         Ubuntu 26.04 laptop (2026-12-04, CI AppImage of 562fbc2): starts,
         is the latest build, parental control works. Problems:
@@ -281,7 +285,11 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
         Checked in WSL (Ubuntu, libva 2.23): the process maps the host's
         libva 2.23 and libxkbcommon, plays; the log lands next to the
         AppImage. VA-API itself cannot be tried in WSL (no access to the
-        render node). To retest on the laptop.
+        render node).
+        Retest on the laptop (2026-12-04, Wayland, CI AppImage of 49b831a,
+        run 47348336397): everything works: VA-API decoding, deinterlacing,
+        the PIN cursor, the search clear button, pressed toggle buttons.
+        Not checked here: Steam Deck desktop mode, Intel graphics.
 - [x] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
       the debug log next to the exe stays writable), Start menu entry,
