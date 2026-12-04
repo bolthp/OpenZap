@@ -216,14 +216,60 @@ impl App {
         ui.add_space(4.0);
     }
 
+    /// The search field, with a button to empty it while there is text.
+    /// Returns whether the text changed.
+    fn search_field(&mut self, ui: &mut egui::Ui) -> bool {
+        let clear_width = ui.spacing().interact_size.y + 4.0;
+        let has_text = !self.query.is_empty();
+        let margin = ui.spacing().button_padding;
+        // Room for the button, so the text does not run under it.
+        let right = if has_text { clear_width } else { margin.x };
+        let field = ui.add(
+            egui::TextEdit::singleline(&mut self.query)
+                .hint_text("Search channels")
+                .margin(egui::Margin {
+                    left: margin.x as i8,
+                    right: right as i8,
+                    top: margin.y as i8,
+                    bottom: margin.y as i8,
+                })
+                .desired_width(f32::INFINITY),
+        );
+        let mut changed = field.changed();
+        if has_text {
+            // Drawn over the field's right end: a widget there would take
+            // its own room in the layout.
+            let rect = egui::Rect::from_min_max(
+                egui::pos2(field.rect.right() - clear_width, field.rect.top()),
+                field.rect.right_bottom(),
+            );
+            let clear = ui
+                .interact(rect, field.id.with("clear"), egui::Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Clear the search");
+            let color = if clear.hovered() {
+                ui.visuals().strong_text_color()
+            } else {
+                ui.visuals().weak_text_color()
+            };
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                icons::X,
+                egui::FontId::proportional(15.0),
+                color,
+            );
+            if clear.clicked() {
+                self.query.clear();
+                field.request_focus();
+                changed = true;
+            }
+        }
+        changed
+    }
+
     fn list_filters(&mut self, ui: &mut egui::Ui) {
-        let mut changed = ui
-            .add(
-                egui::TextEdit::singleline(&mut self.query)
-                    .hint_text("Search channels")
-                    .desired_width(f32::INFINITY),
-            )
-            .changed();
+        let mut changed = self.search_field(ui);
         ui.horizontal(|ui| {
             changed |= ui
                 .toggle_value(
@@ -589,6 +635,50 @@ mod tests {
         })
         .textures_delta
         .clear();
+    }
+
+    #[test]
+    fn the_search_is_cleared_with_its_button() {
+        let (playlist, epg) = crate::app::demo_data(0);
+        let mut app = App::new(playlist, epg, vec![]);
+        let all = app.visible.len();
+        app.query = "film".into();
+        app.refilter();
+        assert!(app.visible.len() < all);
+        let ctx = egui::Context::default();
+        let width = 400.0;
+        let frame = |app: &mut App, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(width, 300.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut changed = false;
+            ctx.run_ui(input, |ui| {
+                changed |= app.search_field(ui);
+            })
+            .textures_delta
+            .clear();
+            if changed {
+                app.refilter();
+            }
+        };
+        frame(&mut app, vec![]);
+        // The button sits at the right end of the field.
+        let at = egui::pos2(width - 12.0, 10.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut app, vec![egui::Event::PointerMoved(at), button(true)]);
+        frame(&mut app, vec![button(false)]);
+        assert!(app.query.is_empty());
+        assert_eq!(app.visible.len(), all, "the whole list again");
     }
 
     #[test]

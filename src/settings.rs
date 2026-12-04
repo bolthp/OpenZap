@@ -765,12 +765,12 @@ fn parental_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
         return;
     }
     let on = draft.parental.is_on();
-    egui::Grid::new("settings-parental")
+    let fields = egui::Grid::new("settings-parental")
         .num_columns(2)
         .spacing([12.0, 8.0])
         .show(ui, |ui| {
             ui.label(if on { "New PIN" } else { "PIN" });
-            ui.add_enabled(
+            let new = ui.add_enabled(
                 !draft.turn_off,
                 pin_field(
                     &mut draft.new_pin,
@@ -779,11 +779,16 @@ fn parental_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             );
             ui.end_row();
             ui.label("Repeat the PIN");
-            ui.add_enabled(!draft.turn_off, pin_field(&mut draft.repeat_pin, ""));
+            let repeat = ui.add_enabled(!draft.turn_off, pin_field(&mut draft.repeat_pin, ""));
             ui.end_row();
+            [new.id, repeat.id]
         });
-    for pin in [&mut draft.new_pin, &mut draft.repeat_pin] {
+    for (pin, id) in [&mut draft.new_pin, &mut draft.repeat_pin]
+        .into_iter()
+        .zip(fields.inner)
+    {
         pin.retain(|c| c.is_ascii_digit());
+        pin_cursor_to_end(ui.ctx(), id, pin.chars().count());
     }
     if let Some(error) = draft.pin_error() {
         ui.colored_label(ui.visuals().error_fg_color, error);
@@ -841,6 +846,21 @@ fn locked_summary(parental: &Parental) -> String {
         "Nothing is locked yet.".to_string()
     } else {
         format!("Locked: {}.", parts.join("; "))
+    }
+}
+
+/// Keeps the cursor of a PIN field after the last digit. The digits are
+/// hidden, so a cursor elsewhere only confuses, and the keypad and the
+/// digit filter change the text behind the field's back.
+pub fn pin_cursor_to_end(ctx: &egui::Context, field: egui::Id, len: usize) {
+    use egui::text::{CCursor, CCursorRange};
+    let Some(mut state) = egui::TextEdit::load_state(ctx, field) else {
+        return;
+    };
+    let end = CCursorRange::one(CCursor::new(len));
+    if state.cursor.char_range() != Some(end) {
+        state.cursor.set_char_range(Some(end));
+        state.store(ctx, field);
     }
 }
 
@@ -996,6 +1016,28 @@ mod tests {
                 "{size:?}: {rects:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_pin_cursor_stays_after_the_last_digit() {
+        use egui::text::{CCursor, CCursorRange};
+        let ctx = egui::Context::default();
+        let id = egui::Id::unique("pin");
+        // No field drawn yet: nothing to move.
+        pin_cursor_to_end(&ctx, id, 3);
+        assert!(egui::TextEdit::load_state(&ctx, id).is_none());
+
+        let mut state = egui::text_edit::TextEditState::default();
+        state
+            .cursor
+            .set_char_range(Some(CCursorRange::one(CCursor::new(0))));
+        state.store(&ctx, id);
+        pin_cursor_to_end(&ctx, id, 3); // the keypad added "123"
+        let state = egui::TextEdit::load_state(&ctx, id).unwrap();
+        assert_eq!(
+            state.cursor.char_range(),
+            Some(CCursorRange::one(CCursor::new(3)))
+        );
     }
 
     #[test]

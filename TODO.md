@@ -9,7 +9,8 @@ Backlog, roughly in priority order. Move items to a commit message when done.
       Windows + AMD integrated graphics (Radeon 610M: `d3d11va-copy`, 4K HDR
       at full frame rate), the Steam Deck (VAAPI: `vaapi-copy`, 4K HEVC
       10-bit) and Ubuntu + NVIDIA on Wayland (Flatpak, 4K).
-- [ ] Hardware decoding not yet tried: Windows with Intel graphics.
+- [ ] Hardware decoding not yet tried: Windows with Intel graphics (no such
+      device at hand, 2026-12-04).
 - [x] Zero-copy VAAPI on Linux: mpv now gets the X11 or Wayland display,
       and OpenGL runs on EGL under X11 too (eframe's GLX is left out), so
       `hwdec=auto-safe` can pick `vaapi` instead of `vaapi-copy` (mpv falls
@@ -80,10 +81,20 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       settings (or a newly set one) opens them. Checked in WSL: Film opened
       with the PIN, the settings page still asked for it.
       Windows (2026-12-03): works; the settings locked again after a while.
-- [ ] Picture-in-picture (second player instance) — later.
+- [-] Picture-in-picture (second player instance): dropped 2026-12-04, the
+      user doubts anyone would use it.
 
 ## Interface
 
+- [x] Clear button in the search field (2026-12-04): a cross at its right
+      end while there is text; it empties the field and shows the whole
+      list. Drawn over the field, so the layout does not move. Checked in
+      WSL (long text stops before the cross, hover, click).
+- [x] PIN fields keep the cursor after the last digit (2026-12-04, Windows
+      report: the cursor stayed first while digits were added, and
+      deleting did not happen at the cursor). The keypad and the digit
+      filter changed the text without moving the field's cursor; now the
+      prompt and the settings' PIN fields put it at the end every frame.
 - [x] Toggle buttons show when they are on (2026-12-03, Windows report):
       since the own look (Phosphor icons, 0.7.0) the list, on-top and guide
       buttons switched but never looked pressed (egui draws no frame for a
@@ -283,4 +294,5 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       0.7.0 → 0.7.1 MSI (2026-12-03): one entry with the new version, new
       icon in the Start menu, settings kept. Later: a winget manifest; code signing
       would stop SmartScreen warnings but costs money.
-- [ ] macOS build, once someone can test it.
+- [ ] macOS build, once someone can test it (the user has no Mac,
+      2026-12-04).

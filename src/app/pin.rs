@@ -5,6 +5,7 @@ use eframe::egui;
 use openzap::parental::{self, MAX_PIN_LEN};
 
 use super::{Action, App};
+use crate::settings::pin_cursor_to_end;
 
 /// What a right PIN leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -224,6 +225,7 @@ impl App {
                 field.request_focus();
             }
             prompt.entry.retain(|c| c.is_ascii_digit());
+            let field_id = field.id;
             let mut answer = None;
             if enter && (field.has_focus() || field.lost_focus()) {
                 answer = Some(Answer::Submit);
@@ -282,6 +284,8 @@ impl App {
                     }
                     ui.end_row();
                 });
+            // The keypad changes the text behind the field's back.
+            pin_cursor_to_end(ui.ctx(), field_id, prompt.entry.len());
             ui.add_space(6.0);
             if ui.button("Cancel").clicked() {
                 answer = Some(Answer::Cancel);
