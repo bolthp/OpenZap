@@ -289,6 +289,7 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
         Retest on the laptop (2026-12-04, Wayland, CI AppImage of 49b831a,
         run 47348336397): everything works: VA-API decoding, deinterlacing,
         the PIN cursor, the search clear button, pressed toggle buttons.
+        `--debug` prints the log path on the terminal.
         Not checked here: Steam Deck desktop mode, Intel graphics.
 - [x] Windows installer (MSI) next to the zip (wix/openzap.wxs, WiX 5 on the
       CI runner): per-user into %LOCALAPPDATA%\Programs\OpenZap (no admin,
