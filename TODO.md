@@ -301,8 +301,10 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       menu entry with icon ("Recently added"). Uninstall from Settings →
       Apps works; installing again showed no SmartScreen warning. Upgrade
       0.7.0 → 0.7.1 MSI (2026-12-03): one entry with the new version, new
-      icon in the Start menu, settings kept. Code signing
-      would stop SmartScreen warnings but costs money.
+      icon in the Start menu, settings kept. Code signing: not for now
+      (decided 2026-12-05). If wanted later: SignPath Foundation signs
+      open-source projects for free (publisher shown as SignPath
+      Foundation; automated CI build, 2FA, an application to review).
 - [ ] winget (planned with 1.0.0): manifests in winget/ (bolthp.OpenZap,
       MSI, per-user). 0.8.0 passes `winget validate` (2026-12-05).
       `winget install --manifest` on Windows (2026-12-05): download, hash
