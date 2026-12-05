@@ -301,7 +301,12 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       menu entry with icon ("Recently added"). Uninstall from Settings →
       Apps works; installing again showed no SmartScreen warning. Upgrade
       0.7.0 → 0.7.1 MSI (2026-12-03): one entry with the new version, new
-      icon in the Start menu, settings kept. Later: a winget manifest; code signing
+      icon in the Start menu, settings kept. Code signing
       would stop SmartScreen warnings but costs money.
+- [ ] winget (planned with 1.0.0): manifests in winget/ (bolthp.OpenZap,
+      MSI, per-user). 0.8.0 passes `winget validate` (2026-12-05); install
+      from the manifest still to try on Windows (needs LocalManifestFiles,
+      admin). winget-pkgs welcomes agents (AGENTS.md); the PR comes from
+      the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
       2026-12-04).

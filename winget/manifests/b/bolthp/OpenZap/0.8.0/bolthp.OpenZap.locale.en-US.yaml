@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: bolthp.OpenZap
+PackageVersion: 0.8.0
+PackageLocale: en-US
+Publisher: bolthp
+PublisherUrl: https://github.com/bolthp
+PublisherSupportUrl: https://github.com/bolthp/OpenZap/issues
+PackageName: OpenZap
+PackageUrl: https://github.com/bolthp/OpenZap
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/bolthp/OpenZap/blob/main/LICENSE
+ShortDescription: Watch IPTV playlists with a programme guide
+Description: |-
+  OpenZap plays IPTV channels from an M3U playlist, with an XMLTV programme guide.
+  Playlists and guides can be local files or URLs.
+  Channel list with search, groups, favorites and logos; what is on now and next, and the full guide of each channel;
+  audio track and subtitle switching; parental control; several providers; gamepad support; hardware video decoding.
+  OpenZap does not come with any channels: you need a playlist.
+Moniker: openzap
+Tags:
+- epg
+- iptv
+- m3u
+- mpv
+- player
+- tv
+- xmltv
+ReleaseNotesUrl: https://github.com/bolthp/OpenZap/releases/tag/v0.8.0
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0
