@@ -309,8 +309,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       check, quiet install; replaced the MSI-installed 0.7.1 with 0.8.0
       (per-user context, files in %LOCALAPPDATA%\Programs\OpenZap; winget
       lists it as ARP\Machine anyway). SmartScreen still asked ("Run
-      anyway"): winget does not avoid it for an unsigned MSI. Uninstall via
-      winget not tried. winget-pkgs welcomes agents (AGENTS.md); the PR comes from
+      anyway"): winget does not avoid it for an unsigned MSI. `winget
+      uninstall openzap` removes it; settings are kept. winget-pkgs welcomes agents (AGENTS.md); the PR comes from
       the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
       2026-12-04).
