@@ -304,9 +304,13 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       icon in the Start menu, settings kept. Code signing
       would stop SmartScreen warnings but costs money.
 - [ ] winget (planned with 1.0.0): manifests in winget/ (bolthp.OpenZap,
-      MSI, per-user). 0.8.0 passes `winget validate` (2026-12-05); install
-      from the manifest still to try on Windows (needs LocalManifestFiles,
-      admin). winget-pkgs welcomes agents (AGENTS.md); the PR comes from
+      MSI, per-user). 0.8.0 passes `winget validate` (2026-12-05).
+      `winget install --manifest` on Windows (2026-12-05): download, hash
+      check, quiet install; replaced the MSI-installed 0.7.1 with 0.8.0
+      (per-user context, files in %LOCALAPPDATA%\Programs\OpenZap; winget
+      lists it as ARP\Machine anyway). SmartScreen still asked ("Run
+      anyway"): winget does not avoid it for an unsigned MSI. Uninstall via
+      winget not tried. winget-pkgs welcomes agents (AGENTS.md); the PR comes from
       the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
       2026-12-04).
