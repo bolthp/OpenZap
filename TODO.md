@@ -4,6 +4,15 @@ Backlog, roughly in priority order. Move items to a commit message when done.
 
 ## Playback
 
+- [x] The screen stays on while a stream plays (2026-12-08, user report:
+      the monitor went dark in fullscreen on Windows and Linux). Not while
+      paused, stopped or failed. Windows: `SetThreadExecutionState`;
+      Linux: the desktop portal's Inhibit (idle + suspend), else
+      `org.freedesktop.ScreenSaver` (src/awake.rs, the `--debug` log says
+      which). Checked in WSL: the portal refuses there (no GNOME session),
+      the fallback gets Inhibit / UnInhibit (fake service). To check:
+      Windows (`powercfg /requests` as admin lists openzap.exe under
+      DISPLAY), Ubuntu, the Deck (Desktop and Game Mode). macOS: nothing yet.
 - [x] **Hardware decoding** (on by default, `auto-safe`, falls back to the
       CPU) works on Windows + NVIDIA (nvdec, also 4K HDR HEVC 10-bit),
       Windows + AMD integrated graphics (Radeon 610M: `d3d11va-copy`, 4K HDR
@@ -115,7 +124,12 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       dialog keeps one size on every page and opens on the page used last.
       Checked in WSL (2026-12-03): all pages fit without scrolling on a
       1600×900 window at WSL's scale, same width on every page, PgDn also
-      from inside a text field, error page in red. Gamepad not tried yet.
+      from inside a text field, error page in red. Steam Deck, 0.8.0
+      (2026-12-08): LB / RB switch pages, but neither the D-pad nor the
+      stick reached the items (only touch did): egui moves the focus with
+      arrows only from a focused widget, and none is on opening or after a
+      page switch. Fixed: the first arrow then focuses the page's first
+      item (frame test). To retest on the Deck.
 - [ ] Maybe later: hover/press animations (user not sure they want them).
 - [ ] Toolkit question (decided: stay on egui for now). Alternatives looked at:
       Slint (declarative, polished widgets, can render under an OpenGL

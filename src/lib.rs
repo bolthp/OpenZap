@@ -1,5 +1,6 @@
 //! OpenZap core library: playlist parsing and helpers.
 
+pub mod awake;
 pub mod browse;
 pub mod cache;
 pub mod catchup;

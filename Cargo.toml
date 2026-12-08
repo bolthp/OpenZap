@@ -23,6 +23,12 @@ raw-window-handle = "0.6.2"
 # `socks-proxy` adds no crates: SOCKS support for the proxy setting.
 ureq = { version = "3.5.0", features = ["socks-proxy"] }
 
+# Linux: keeps the screen on while playing (desktop portal over D-Bus).
+# Already in the build through eframe's accessibility (accesskit); only the
+# blocking API is added, no new crates.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+
 # eframe's own `x11` feature, minus GLX: OpenGL then runs on EGL under X11
 # too, which mpv needs to show VA-API frames without copying them. These
 # are eframe's own crates; only their features are chosen here.

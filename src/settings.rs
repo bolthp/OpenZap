@@ -338,6 +338,7 @@ fn show_modal(
         ui.heading("Settings");
         ui.add_space(8.0);
         tab_keys(ui, draft);
+        let start_focus = arrow_pressed(ui) && ui.memory(|m| m.focused().is_none());
         tab_bar(ui, draft);
         ui.separator();
 
@@ -349,6 +350,10 @@ fn show_modal(
             .show(ui, |ui| {
                 ui.set_min_height(PAGE_HEIGHT.min(body_height));
                 ui.set_width(ui.available_width());
+                if start_focus {
+                    // The next widget asking for focus, the page's first.
+                    ui.memory_mut(|m| m.move_focus(egui::FocusDirection::Next));
+                }
                 page(ui, draft);
             });
 
@@ -369,6 +374,23 @@ fn show_modal(
             });
         });
         outcome
+    })
+}
+
+/// An arrow key (a gamepad's D-pad or stick) was pressed. egui moves the
+/// focus with arrows only from a focused widget, and on opening or after
+/// a page switch none is: then the first arrow focuses the page's first.
+fn arrow_pressed(ui: &egui::Ui) -> bool {
+    use egui::Key;
+    ui.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key {
+                key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight,
+                pressed: true,
+                modifiers,
+                ..
+            } if !modifiers.any())
+        })
     })
 }
 
@@ -1072,6 +1094,51 @@ mod tests {
             vec![key(egui::Key::Tab, egui::Modifiers::CTRL)],
         );
         assert_eq!(draft.tab, Tab::Sources);
+    }
+
+    #[test]
+    fn arrows_reach_the_page_without_a_focused_widget() {
+        let ctx = egui::Context::default();
+        let mut draft = SettingsDraft::new("", "", &Config::default());
+        draft.tab = Tab::Playback;
+        let frame = |draft: &mut SettingsDraft, keys: &[egui::Key]| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280.0, 800.0),
+                )),
+                events: keys
+                    .iter()
+                    .map(|&key| egui::Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    })
+                    .collect(),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                show_modal(ui.ctx(), draft);
+            });
+            out.textures_delta.clear();
+            ctx.memory(|m| m.focused())
+        };
+        for _ in 0..3 {
+            assert_eq!(frame(&mut draft, &[]), None, "nothing focused on opening");
+        }
+        let first = frame(&mut draft, &[egui::Key::ArrowDown]).expect("D-pad focuses");
+        frame(&mut draft, &[]);
+        let second = frame(&mut draft, &[egui::Key::ArrowDown]).expect("still focused");
+        assert_ne!(first, second, "the next arrow moves on");
+
+        // After a page switch the old widget is gone; an arrow starts again.
+        frame(&mut draft, &[egui::Key::PageDown]);
+        frame(&mut draft, &[]);
+        frame(&mut draft, &[]);
+        assert_eq!(ctx.memory(|m| m.focused()), None);
+        assert!(frame(&mut draft, &[egui::Key::ArrowUp]).is_some());
     }
 
     #[test]

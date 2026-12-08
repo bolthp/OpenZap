@@ -17,6 +17,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eframe::egui;
+use openzap::awake::KeepAwake;
 use openzap::browse::{Filter, channel_numbers, filter_channels, find_number, groups};
 use openzap::catchup::Catchup;
 use openzap::config::{self, Config, Side, Theme};
@@ -386,6 +387,9 @@ pub struct App {
     /// Use the built-in file browser (no system dialog, e.g. Game Mode).
     builtin_browser: bool,
     gamepads: Option<Gamepads>,
+    /// Keeps the screen on while a stream plays; made on the first frame,
+    /// after the debug log is set.
+    keep_awake: Option<KeepAwake>,
     zap: Option<Zap>,
     /// Gamepad commands that are not keys, applied in the next frame.
     pad_commands: Vec<pad::Command>,
@@ -648,6 +652,7 @@ impl App {
             file_pick: None,
             builtin_browser: false,
             gamepads: None,
+            keep_awake: None,
             zap: None,
             pad_commands: Vec::new(),
         }
@@ -1071,6 +1076,17 @@ impl App {
     }
 
     /// Writes to the debug log if enabled (URLs are masked by the log).
+    /// A stream plays (or is opening) and is not paused: the screen must
+    /// not go dark.
+    fn wants_screen_on(&self) -> bool {
+        self.playing.is_some()
+            && self.paused.is_none()
+            && matches!(
+                self.stream,
+                StreamState::Opening | StreamState::Playing | StreamState::Buffering(_)
+            )
+    }
+
     fn dlog(&self, msg: &str) {
         if let Some(log) = &self.log {
             log.line(msg);
@@ -2598,6 +2614,11 @@ impl eframe::App for App {
         self.update_position(now);
         self.check_stall(ui.input(|i| i.time));
         self.check_system_mute(ui.input(|i| i.time));
+        let screen_on = self.wants_screen_on();
+        let log = self.log.clone();
+        self.keep_awake
+            .get_or_insert_with(|| KeepAwake::new(log))
+            .set(screen_on);
         self.handle_shortcuts(ui.ctx());
         self.apply_pad_commands(ui.ctx());
         self.update_zap(ui.ctx(), ui.input(|i| i.time));
@@ -3560,6 +3581,24 @@ mod tests {
             name: name.into(),
             value,
         }
+    }
+
+    #[test]
+    fn screen_stays_on_only_while_playing() {
+        let mut app = App::new(Playlist::default(), Epg::default(), vec![]);
+        assert!(!app.wants_screen_on(), "nothing plays");
+        app.playing = Some(0);
+        app.stream = StreamState::Playing;
+        assert!(app.wants_screen_on());
+        app.stream = StreamState::Buffering(Some(40));
+        assert!(app.wants_screen_on());
+        app.paused = Some((1.0, 0));
+        assert!(!app.wants_screen_on(), "paused");
+        app.paused = None;
+        app.stream = StreamState::Failed("gone".into());
+        assert!(!app.wants_screen_on(), "failed");
+        app.stream = StreamState::Idle;
+        assert!(!app.wants_screen_on(), "stopped");
     }
 
     #[test]
