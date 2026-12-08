@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: bolthp.OpenZap
+PackageVersion: 0.8.1
+InstallerType: wix
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-12-08
+AppsAndFeaturesEntries:
+- Publisher: OpenZap
+  UpgradeCode: '{7E870CCA-D27D-4089-8020-CF3B6383CEEC}'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/bolthp/OpenZap/releases/download/v0.8.1/openzap-v0.8.1-windows-x86_64.msi
+  InstallerSha256: 80765D4ED94633F03CC8286ACE93ED79A3129DEE3CF297606C026243D110C4B4
+  ProductCode: '{4B0B0512-5193-46E4-B140-5454F9186F42}'
+ManifestType: installer
+ManifestVersion: 1.28.0
