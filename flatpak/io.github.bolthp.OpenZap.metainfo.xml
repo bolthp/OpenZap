@@ -40,6 +40,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.8.1" date="2026-12-08">
+      <description>
+        <p>The screen no longer goes dark while a channel plays; when it is paused or stopped, the system may turn it off as usual. In the settings, the gamepad's D-pad and stick move through the items of a page again.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-04">
       <description>
         <p>Parental control: a PIN locks chosen groups and channels; locked channels are skipped when zapping and ask for the PIN, which can be typed on a keypad with the gamepad. Several providers can be added and switched above the channel list, from the keyboard or the gamepad. Settings are split into pages. A clear button in the search field. Toggle buttons look pressed again and muted sound stands out. Linux gets an AppImage with its own libmpv that uses the system's VA-API drivers.</p>
