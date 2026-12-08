@@ -40,6 +40,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.8.2" date="2026-12-08">
+      <description>
+        <p>The gamepad no longer gets stuck in text fields: up and down leave them, and every direction leaves the PIN fields, so the PIN keypad and OK can be reached with the D-pad. The group menu above the channel list scrolls along when moved through with the D-pad, as does the list of locked groups in the settings.</p>
+      </description>
+    </release>
     <release version="0.8.1" date="2026-12-08">
       <description>
         <p>The screen no longer goes dark while a channel plays; when it is paused or stopped, the system may turn it off as usual. In the settings, the gamepad's D-pad and stick move through the items of a page again.</p>
