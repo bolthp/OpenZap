@@ -460,7 +460,7 @@ fn sources_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             ui.end_row();
             ui.label("Name");
             ui.add(
-                egui::TextEdit::singleline(&mut draft.name)
+                up_down_leave(egui::TextEdit::singleline(&mut draft.name))
                     .hint_text("optional")
                     .desired_width(f32::INFINITY),
             );
@@ -522,7 +522,7 @@ fn network_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
         .show(ui, |ui| {
             ui.label("Proxy");
             ui.add(
-                egui::TextEdit::singleline(&mut draft.proxy)
+                up_down_leave(egui::TextEdit::singleline(&mut draft.proxy))
                     .hint_text("optional: host:port, http://… or socks5://…")
                     .desired_width(f32::INFINITY),
             );
@@ -585,14 +585,14 @@ fn playback_page(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             ui.end_row();
             ui.label("Audio language");
             ui.add(
-                egui::TextEdit::singleline(&mut draft.playback.audio_lang)
+                up_down_leave(egui::TextEdit::singleline(&mut draft.playback.audio_lang))
                     .hint_text("optional: e.g. ru, en")
                     .desired_width(f32::INFINITY),
             );
             ui.end_row();
             ui.label("Subtitle language");
             ui.add(
-                egui::TextEdit::singleline(&mut draft.playback.sub_lang)
+                up_down_leave(egui::TextEdit::singleline(&mut draft.playback.sub_lang))
                     .hint_text("optional: e.g. en")
                     .desired_width(f32::INFINITY),
             );
@@ -746,7 +746,7 @@ fn source_field(
                 *request = Some(target);
             }
             ui.add(
-                egui::TextEdit::singleline(value)
+                up_down_leave(egui::TextEdit::singleline(value))
                     .hint_text(hint)
                     .desired_width(ui.available_width()),
             );
@@ -830,7 +830,9 @@ fn parental_section(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             .show(ui, |ui| {
                 for group in &draft.groups {
                     let mut locked = draft.parental.locked_groups.contains(group);
-                    if ui.checkbox(&mut locked, group.as_str()).changed() {
+                    let check = ui.checkbox(&mut locked, group.as_str());
+                    keep_in_view(&check);
+                    if check.changed() {
                         if locked {
                             draft.parental.locked_groups.insert(group.clone());
                         } else {
@@ -886,8 +888,38 @@ pub fn pin_cursor_to_end(ctx: &egui::Context, field: egui::Id, len: usize) {
     }
 }
 
+/// A one-line field that Up / Down leave. egui's text fields keep every
+/// arrow key, which traps a gamepad's D-pad in them; Left / Right still
+/// move the cursor.
+pub fn up_down_leave(field: egui::TextEdit<'_>) -> egui::TextEdit<'_> {
+    field.event_filter(egui::EventFilter {
+        horizontal_arrows: true,
+        ..Default::default()
+    })
+}
+
+/// A PIN field: every arrow leaves it (its cursor stays at the end anyway).
+pub fn arrows_leave(field: egui::TextEdit<'_>) -> egui::TextEdit<'_> {
+    field.event_filter(egui::EventFilter::default())
+}
+
+/// egui moves the focus with the arrows but does not scroll to it: a
+/// widget reached with the D-pad scrolls into view. (`gained_focus` is
+/// never true after an arrow, so the last widget scrolled to is kept.)
+pub fn keep_in_view(response: &egui::Response) {
+    if !response.has_focus() {
+        return;
+    }
+    let key = egui::Id::unique("keep-in-view");
+    let last = response.ctx.data(|d| d.get_temp::<egui::Id>(key));
+    if last != Some(response.id) {
+        response.scroll_to_me(None);
+        response.ctx.data_mut(|d| d.insert_temp(key, response.id));
+    }
+}
+
 fn pin_field<'a>(pin: &'a mut String, hint: &'a str) -> egui::TextEdit<'a> {
-    egui::TextEdit::singleline(pin)
+    arrows_leave(egui::TextEdit::singleline(pin))
         .password(true)
         .char_limit(parental::MAX_PIN_LEN)
         .hint_text(hint)
@@ -1094,6 +1126,95 @@ mod tests {
             vec![key(egui::Key::Tab, egui::Modifiers::CTRL)],
         );
         assert_eq!(draft.tab, Tab::Sources);
+    }
+
+    /// Runs one frame with these key presses; returns the focused widget.
+    fn key_frame(
+        ctx: &egui::Context,
+        keys: &[egui::Key],
+        mut add: impl FnMut(&mut egui::Ui),
+    ) -> Option<egui::Id> {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events: keys
+                .iter()
+                .flat_map(|&key| crate::gamepad::key_events(key, false))
+                .collect(),
+            // Time goes on, so scrolling animations finish.
+            time: Some(ctx.input(|i| i.time) + 0.1),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| add(ui));
+        out.textures_delta.clear();
+        ctx.memory(|m| m.focused())
+    }
+
+    #[test]
+    fn up_and_down_leave_text_fields() {
+        let ctx = egui::Context::default();
+        let ids = ["name", "pin", "other"].map(egui::Id::unique);
+        let (mut name, mut pin, mut other) = (String::new(), String::new(), String::new());
+        let mut add = |ui: &mut egui::Ui| {
+            ui.add(up_down_leave(egui::TextEdit::singleline(&mut name)).id(ids[0]));
+            ui.add(pin_field(&mut pin, "").id(ids[1]));
+            ui.add(egui::TextEdit::singleline(&mut other).id(ids[2]));
+        };
+        key_frame(&ctx, &[], &mut add);
+        ctx.memory_mut(|m| m.request_focus(ids[0]));
+        key_frame(&ctx, &[], &mut add);
+        key_frame(&ctx, &[egui::Key::ArrowDown], &mut add);
+        assert_eq!(key_frame(&ctx, &[], &mut add), Some(ids[1]), "to the PIN");
+        key_frame(&ctx, &[egui::Key::ArrowDown], &mut add);
+        assert_eq!(
+            key_frame(&ctx, &[], &mut add),
+            Some(ids[2]),
+            "out of the PIN"
+        );
+        // A plain egui field keeps the arrows.
+        key_frame(&ctx, &[egui::Key::ArrowUp], &mut add);
+        assert_eq!(key_frame(&ctx, &[], &mut add), Some(ids[2]));
+    }
+
+    #[test]
+    fn the_focus_moved_by_arrows_scrolls_into_view() {
+        use std::cell::Cell;
+        let ctx = egui::Context::default();
+        let first = Cell::new(None);
+        // The focused item, its rect and the visible part of the list.
+        let seen = Cell::new(None);
+        let add = |ui: &mut egui::Ui| {
+            let mut focused = None;
+            let out = egui::ScrollArea::vertical()
+                .max_height(100.0)
+                .show(ui, |ui| {
+                    for i in 0..30 {
+                        let item = ui.selectable_label(false, format!("item {i}"));
+                        keep_in_view(&item);
+                        if i == 0 {
+                            first.set(Some(item.id));
+                        }
+                        if item.has_focus() {
+                            focused = Some((i, item.rect));
+                        }
+                    }
+                });
+            seen.set(focused.map(|(i, rect)| (i, rect, out.inner_rect)));
+        };
+        key_frame(&ctx, &[], add);
+        ctx.memory_mut(|m| m.request_focus(first.get().unwrap()));
+        for _ in 0..15 {
+            key_frame(&ctx, &[egui::Key::ArrowDown], add);
+            key_frame(&ctx, &[], add);
+        }
+        for _ in 0..30 {
+            key_frame(&ctx, &[], add); // the scroll animation
+        }
+        let (i, rect, visible) = seen.get().expect("an item is focused");
+        assert!(i >= 10, "moved down: {i}");
+        assert!(visible.contains_rect(rect), "{rect:?} in {visible:?}");
     }
 
     #[test]

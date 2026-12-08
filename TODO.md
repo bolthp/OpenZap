@@ -66,7 +66,12 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       Checked in WSL: prompt on start for a locked last channel, wrong and
       right PIN, re-locking stops the channel, unlocking the settings
       section over the settings dialog, locking a channel from its menu.
-      Not yet tried with a gamepad (D-pad through the keypad) or on Windows.
+      Steam Deck, 0.8.1 (2026-12-08): the D-pad worked until the PIN field
+      had the focus, then nothing moved it (touch only), also between the
+      two PIN fields in the settings: egui's text fields keep every arrow.
+      Fixed: Up / Down leave one-line fields (Left / Right still move the
+      cursor), every arrow leaves the PIN fields (unit test). To retest on
+      the Deck: D-pad from the PIN field to the keypad and OK.
       Windows (2026-12-03): after saving a new PIN the locks showed but the
       channels played without it until a restart (whoever set the PIN was
       treated as having entered it). Fixed: saving changed parental settings
@@ -130,7 +135,13 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       stick reached the items (only touch did): egui moves the focus with
       arrows only from a focused widget, and none is on opening or after a
       page switch. Fixed: the first arrow then focuses the page's first
-      item (frame test). To retest on the Deck.
+      item (frame test). Deck, 0.8.1 (2026-12-08): the D-pad now reaches
+      the items, but got stuck in the PIN fields (see Parental control).
+- [x] Group menu above the list with the D-pad (Deck, 0.8.1, 2026-12-08):
+      the focus went down the groups but the menu did not scroll, so it
+      left the visible part. egui does not scroll to a widget focused by
+      arrows; now the group menu and the locked groups in the settings
+      scroll it into view (unit test). To retest on the Deck.
 - [ ] Maybe later: hover/press animations (user not sure they want them).
 - [ ] Toolkit question (decided: stay on egui for now). Alternatives looked at:
       Slint (declarative, polished widgets, can render under an OpenGL

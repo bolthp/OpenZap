@@ -5,7 +5,7 @@ use eframe::egui;
 use openzap::parental::{self, MAX_PIN_LEN};
 
 use super::{Action, App};
-use crate::settings::pin_cursor_to_end;
+use crate::settings::{arrows_leave, pin_cursor_to_end};
 
 /// What a right PIN leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,7 +216,7 @@ impl App {
             ui.add_space(6.0);
             let field = ui.add_enabled(
                 paused.is_none(),
-                egui::TextEdit::singleline(&mut prompt.entry)
+                arrows_leave(egui::TextEdit::singleline(&mut prompt.entry))
                     .password(true)
                     .char_limit(MAX_PIN_LEN)
                     .desired_width(f32::INFINITY),

@@ -12,6 +12,7 @@ use super::logo::paint_logo;
 use super::palette::palette;
 use super::{Action, App, Focus, window_drag_background};
 use crate::icons;
+use crate::settings::{keep_in_view, up_down_leave};
 
 /// Width of the list when it slides in over the video.
 const OVERLAY_WIDTH: f32 = 340.0;
@@ -225,7 +226,7 @@ impl App {
         // Room for the button, so the text does not run under it.
         let right = if has_text { clear_width } else { margin.x };
         let field = ui.add(
-            egui::TextEdit::singleline(&mut self.query)
+            up_down_leave(egui::TextEdit::singleline(&mut self.query))
                 .hint_text("Search channels")
                 .margin(egui::Margin {
                     left: margin.x as i8,
@@ -283,16 +284,17 @@ impl App {
                 .width(ui.available_width())
                 .truncate()
                 .show_ui(ui, |ui| {
-                    if ui
-                        .selectable_label(self.group.is_none(), "All groups")
-                        .clicked()
-                    {
+                    let all = ui.selectable_label(self.group.is_none(), "All groups");
+                    keep_in_view(&all);
+                    if all.clicked() {
                         self.group = None;
                         changed = true;
                     }
                     for g in &self.groups {
                         let is_selected = self.group.as_deref() == Some(g);
-                        if ui.selectable_label(is_selected, g).clicked() {
+                        let item = ui.selectable_label(is_selected, g);
+                        keep_in_view(&item);
+                        if item.clicked() {
                             self.group = Some(g.clone());
                             changed = true;
                         }
