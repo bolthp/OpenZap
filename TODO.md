@@ -10,9 +10,10 @@ Backlog, roughly in priority order. Move items to a commit message when done.
       Linux: the desktop portal's Inhibit (idle + suspend), else
       `org.freedesktop.ScreenSaver` (src/awake.rs, the `--debug` log says
       which). Checked in WSL: the portal refuses there (no GNOME session),
-      the fallback gets Inhibit / UnInhibit (fake service). To check:
-      Windows (`powercfg /requests` as admin lists openzap.exe under
-      DISPLAY), Ubuntu, the Deck (Desktop and Game Mode). macOS: nothing yet.
+      the fallback gets Inhibit / UnInhibit (fake service). Windows works
+      (0.8.1 via winget, 2026-12-08): `powercfg /requests` lists openzap.exe
+      under DISPLAY and SYSTEM while playing. To check: Ubuntu, the Deck
+      (Desktop and Game Mode). macOS: nothing yet.
 - [x] **Hardware decoding** (on by default, `auto-safe`, falls back to the
       CPU) works on Windows + NVIDIA (nvdec, also 4K HDR HEVC 10-bit),
       Windows + AMD integrated graphics (Radeon 610M: `d3d11va-copy`, 4K HDR
@@ -326,7 +327,12 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       (per-user context, files in %LOCALAPPDATA%\Programs\OpenZap; winget
       lists it as ARP\Machine anyway). SmartScreen still asked ("Run
       anyway"): winget does not avoid it for an unsigned MSI. `winget
-      uninstall openzap` removes it; settings are kept. winget-pkgs welcomes agents (AGENTS.md); the PR comes from
+      uninstall openzap` removes it; settings are kept. 0.8.1 (2026-12-08):
+      `winget install --manifest` works (download, hash, install); local
+      manifests first need `winget settings --enable LocalManifestFiles`
+      (admin). `winget upgrade --manifest` with nothing installed says "No
+      installed package found" (expected; upgrade from 0.8.0 not tried).
+      winget-pkgs welcomes agents (AGENTS.md); the PR comes from
       the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
       2026-12-04).
