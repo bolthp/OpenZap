@@ -155,7 +155,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       scale at window creation, but the app set its scale only after that:
       with `scale=125` the window shrank by 1.25 on every run until it hit
       the minimum on one side. Now eframe starts at the saved scale (unit
-      test). Windows (2026-12-16): the size is kept now. Linux had the
+      test). Windows (2026-12-16): the size is kept now, also after
+      changing the interface scale and restarting. Linux had the
       same bug at scales other than 100 % (shared code; below 100 % the
       window grew instead, up to the monitor size); not checked there.
 - [ ] Maybe later: hover/press animations (user not sure they want them).
