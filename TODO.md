@@ -13,7 +13,10 @@ Backlog, roughly in priority order. Move items to a commit message when done.
       the fallback gets Inhibit / UnInhibit (fake service). Windows works
       (0.8.1 via winget, 2026-12-08): `powercfg /requests` lists openzap.exe
       under DISPLAY and SYSTEM while playing. To check: Ubuntu, the Deck
-      (Desktop and Game Mode). macOS: nothing yet.
+      (Desktop and Game Mode). macOS: nothing yet. Deck, 0.8.2
+      (2026-12-15): not checked; in Game Mode Steam shows its own
+      slideshow of screenshots after a while, in games too, so the
+      check there depends on that Steam setting. Desktop Mode untested.
 - [x] **Hardware decoding** (on by default, `auto-safe`, falls back to the
       CPU) works on Windows + NVIDIA (nvdec, also 4K HDR HEVC 10-bit),
       Windows + AMD integrated graphics (Radeon 610M: `d3d11va-copy`, 4K HDR
@@ -70,8 +73,10 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       had the focus, then nothing moved it (touch only), also between the
       two PIN fields in the settings: egui's text fields keep every arrow.
       Fixed: Up / Down leave one-line fields (Left / Right still move the
-      cursor), every arrow leaves the PIN fields (unit test). To retest on
-      the Deck: D-pad from the PIN field to the keypad and OK.
+      cursor), every arrow leaves the PIN fields (unit test). Deck, 0.8.2
+      (2026-12-15): works: the D-pad moves from the PIN field to the
+      keypad and OK, digits and the delete key work, the two PIN fields in
+      the settings are reachable.
       Windows (2026-12-03): after saving a new PIN the locks showed but the
       channels played without it until a restart (whoever set the PIN was
       treated as having entered it). Fixed: saving changed parental settings
@@ -141,7 +146,9 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       the focus went down the groups but the menu did not scroll, so it
       left the visible part. egui does not scroll to a widget focused by
       arrows; now the group menu and the locked groups in the settings
-      scroll it into view (unit test). To retest on the Deck.
+      scroll it into view (unit test). Deck, 0.8.2 (2026-12-15): scrolls
+      as it should; once, on the first try, something seemed to jump, not
+      reproduced since (user will report if it comes back).
 - [ ] Window size kept between runs (2026-12-15, Windows report: the
       window came back smaller, in odd proportions). eframe saves the size
       divided by the interface scale and restores it multiplied by the
@@ -351,6 +358,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       manifests first need `winget settings --enable LocalManifestFiles`
       (admin). `winget upgrade --manifest` with nothing installed says "No
       installed package found" (expected; upgrade from 0.8.0 not tried).
+      `winget upgrade --manifest` 0.8.1 → 0.8.2 not tried (2026-12-15):
+      check with the next release.
       winget-pkgs welcomes agents (AGENTS.md); the PR comes from
       the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
