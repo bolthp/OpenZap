@@ -142,6 +142,14 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       left the visible part. egui does not scroll to a widget focused by
       arrows; now the group menu and the locked groups in the settings
       scroll it into view (unit test). To retest on the Deck.
+- [ ] Window size kept between runs (2026-12-15, Windows report: the
+      window came back smaller, in odd proportions). eframe saves the size
+      divided by the interface scale and restores it multiplied by the
+      scale at window creation, but the app set its scale only after that:
+      with `scale=125` the window shrank by 1.25 on every run until it hit
+      the minimum on one side. Now eframe starts at the saved scale (unit
+      test). To check on Windows: resize, close, reopen a few times; the
+      saved size was already shrunk, so resize once first.
 - [ ] Maybe later: hover/press animations (user not sure they want them).
 - [ ] Toolkit question (decided: stay on egui for now). Alternatives looked at:
       Slint (declarative, polished widgets, can render under an OpenGL

@@ -177,12 +177,16 @@ fn main() -> eframe::Result {
         install_desktop_entry(debug_log.as_deref());
     }
 
+    // egui multiplies the sizes below by the interface scale; dividing
+    // keeps the window as big on screen as at 100 %.
+    let zoom = app.zoom_factor();
+    let unzoom = |[w, h]: [f32; 2]| [w / zoom, h / zoom];
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title("OpenZap")
         // Lets Wayland compositors find the `.desktop` file for the icon.
         .with_app_id(openzap::desktop::app_id(env))
-        .with_inner_size([1280.0, 760.0])
-        .with_min_inner_size(app::MIN_WINDOW_SIZE);
+        .with_inner_size(unzoom([1280.0, 760.0]))
+        .with_min_inner_size(unzoom(app::MIN_WINDOW_SIZE));
     // The PNG is compiled in, so this only fails if the file in the repo is broken.
     match eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")) {
         Ok(icon) => viewport = viewport.with_icon(std::sync::Arc::new(icon)),
@@ -192,12 +196,12 @@ fn main() -> eframe::Result {
         // Created right there, the window does not hop between monitors
         // (and scales) after start. Pixels are taken as points here; the
         // app corrects the position once the scale is known.
-        viewport = viewport.with_position([x as f32, y as f32]);
+        viewport = viewport.with_position(unzoom([x as f32, y as f32]));
     }
     if let Some((w, h)) = start_size {
         // Corrected for the scale once the window is up, like the position.
         viewport = viewport
-            .with_inner_size([w as f32, h as f32])
+            .with_inner_size(unzoom([w as f32, h as f32]))
             .with_min_inner_size([0.0, 0.0]);
     }
     let options = eframe::NativeOptions {
@@ -211,9 +215,12 @@ fn main() -> eframe::Result {
         persist_window: start_position.is_none() && start_size.is_none(),
         ..Default::default()
     };
-    let result = eframe::run_native(
+    let result = eframe::run_native_ext(
         "OpenZap",
         options,
+        // At the saved scale from the start, or eframe restores the
+        // window at the wrong size (see `startup_context`).
+        Some(app::startup_context(zoom)),
         Box::new(move |cc| {
             app.set_native_display(native_display(cc));
             app.set_context(cc.egui_ctx.clone());

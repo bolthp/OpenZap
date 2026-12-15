@@ -1059,7 +1059,8 @@ impl App {
             // Only now is the scale of the window's monitor known.
             let size = egui::vec2(w as f32 / ppp, h as f32 / ppp);
             ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(
-                size.min(MIN_WINDOW_SIZE.into()),
+                // Same minimum as at start (see `main`): unscaled.
+                size.min(egui::Vec2::from(MIN_WINDOW_SIZE) / ctx.zoom_factor()),
             ));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
             self.dlog(&format!("--size: {w}x{h} pixels = {size:?} points"));
@@ -2553,8 +2554,30 @@ impl App {
         });
         // egui multiplies the system's scale (HiDPI) by this factor, so
         // every size given in points grows with it.
-        ctx.set_zoom_factor(self.config.view.scale_percent as f32 / 100.0);
+        ctx.set_zoom_factor(self.zoom_factor());
     }
+
+    /// The interface scale as egui's zoom factor.
+    pub fn zoom_factor(&self) -> f32 {
+        self.config.view.scale_percent as f32 / 100.0
+    }
+}
+
+/// The egui context eframe runs with (what eframe would make itself),
+/// already at the saved interface scale.
+///
+/// eframe stores the window size divided by the zoom factor and restores
+/// it multiplied by the zoom factor at window creation. Starting at 1.0
+/// and scaling up later made the window shrink by the scale on every run.
+pub fn startup_context(zoom: f32) -> egui::Context {
+    let ctx = egui::Context::default();
+    // Real windows for viewports on desktop, two passes: eframe's defaults.
+    ctx.set_embed_viewports(false);
+    ctx.options_mut(|o| {
+        o.max_passes = std::num::NonZeroUsize::MIN.saturating_add(1);
+        o.zoom_factor = zoom;
+    });
+    ctx
 }
 
 impl eframe::App for App {
@@ -4496,6 +4519,23 @@ mod tests {
         app.apply_settings(d);
         assert_eq!(app.config.view.theme, Theme::Dark);
         assert!(app.view_pending && app.pending_save);
+    }
+
+    #[test]
+    fn startup_context_starts_at_the_saved_scale() {
+        let mut app = App::new(Playlist::default(), Epg::default(), vec![]);
+        app.config.view.scale_percent = 150;
+        let ctx = startup_context(app.zoom_factor());
+        // Already in effect before the first frame, when eframe creates
+        // the window and restores its size.
+        assert_eq!(ctx.zoom_factor(), 1.5);
+        assert!(!ctx.embed_viewports());
+        assert_eq!(ctx.options(|o| o.max_passes.get()), 2);
+        // The first frame keeps it.
+        app.apply_view(&ctx);
+        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+        output.textures_delta.clear();
+        assert_eq!(ctx.zoom_factor(), 1.5);
     }
 
     #[test]
