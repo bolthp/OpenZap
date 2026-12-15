@@ -149,14 +149,15 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       scroll it into view (unit test). Deck, 0.8.2 (2026-12-15): scrolls
       as it should; once, on the first try, something seemed to jump, not
       reproduced since (user will report if it comes back).
-- [ ] Window size kept between runs (2026-12-15, Windows report: the
+- [x] Window size kept between runs (2026-12-15, Windows report: the
       window came back smaller, in odd proportions). eframe saves the size
       divided by the interface scale and restores it multiplied by the
       scale at window creation, but the app set its scale only after that:
       with `scale=125` the window shrank by 1.25 on every run until it hit
       the minimum on one side. Now eframe starts at the saved scale (unit
-      test). To check on Windows: resize, close, reopen a few times; the
-      saved size was already shrunk, so resize once first.
+      test). Windows (2026-12-16): the size is kept now. Linux had the
+      same bug at scales other than 100 % (shared code; below 100 % the
+      window grew instead, up to the monitor size); not checked there.
 - [ ] Maybe later: hover/press animations (user not sure they want them).
 - [ ] Toolkit question (decided: stay on egui for now). Alternatives looked at:
       Slint (declarative, polished widgets, can render under an OpenGL
