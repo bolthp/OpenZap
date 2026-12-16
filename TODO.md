@@ -360,8 +360,14 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       manifests first need `winget settings --enable LocalManifestFiles`
       (admin). `winget upgrade --manifest` with nothing installed says "No
       installed package found" (expected; upgrade from 0.8.0 not tried).
-      `winget upgrade --manifest` 0.8.1 → 0.8.2 not tried (2026-12-15):
-      check with the next release.
+      `winget upgrade --manifest` 0.8.2 → 0.8.3 (2026-12-16): "No
+      installed package found", though `winget list` shows 0.8.2 (as
+      ARP\Machine\X64\{ProductCode}, registry under HKLM). Likely cause
+      (from the log): upgrade looks the manifest's Id up in the sources
+      (winget, msstore) to tie it to the installed app, and bolthp.OpenZap
+      is not in winget-pkgs yet, so a local manifest cannot upgrade.
+      Instead: `winget install --manifest` of 0.8.3 over 0.8.2 (the MSI's
+      MajorUpgrade replaces it). Real `winget upgrade` only after the PR.
       winget-pkgs welcomes agents (AGENTS.md); the PR comes from
       the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
