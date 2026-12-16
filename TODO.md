@@ -368,6 +368,8 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
       is not in winget-pkgs yet, so a local manifest cannot upgrade.
       Instead: `winget install --manifest` of 0.8.3 over 0.8.2 (the MSI's
       MajorUpgrade replaces it). Real `winget upgrade` only after the PR.
+      Checked (2026-12-16): download, hash, install; `winget list openzap`
+      then shows only 0.8.3 (new ProductCode), 0.8.2 is gone.
       winget-pkgs welcomes agents (AGENTS.md); the PR comes from
       the user's account. Later: open the PR on each release automatically.
 - [ ] macOS build, once someone can test it (the user has no Mac,
