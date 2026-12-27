@@ -2212,12 +2212,21 @@ impl App {
     }
 
     /// Call once per frame with whether the channel list is on screen:
-    /// when it comes up, it shows the channel playing.
+    /// when it comes up, it shows the channel playing; when it goes away,
+    /// the bar is about that channel again, not the one last browsed to.
+    /// With the guide panel open the selection stays: the panel follows it.
     fn list_on_screen(&mut self, shown: bool) {
         let appeared = shown && !self.list_was_shown;
+        let gone = !shown && self.list_was_shown;
         self.list_was_shown = shown;
         if appeared {
             self.focus_current();
+        }
+        if gone
+            && !self.schedule.open
+            && let Some(idx) = self.pending_play.or(self.playing)
+        {
+            self.selected = Some(idx);
         }
     }
 
@@ -4000,6 +4009,26 @@ mod tests {
         app.list_on_screen(false);
         app.list_on_screen(true);
         assert_eq!((app.selected, app.scroll_to), (Some(1), Some(1)));
+
+        // Going away: back to the channel playing (the bar shows it).
+        app.select(2);
+        app.list_on_screen(false);
+        assert_eq!(app.selected, Some(1));
+        assert_eq!(app.guide_channel(), Some(1));
+        // One chosen to play counts as playing.
+        app.list_on_screen(true);
+        app.select(2);
+        app.pending_play = Some(2);
+        app.list_on_screen(false);
+        assert_eq!(app.selected, Some(2));
+        app.pending_play = None;
+        // The guide panel open: it follows the selection, which stays.
+        app.list_on_screen(true);
+        app.toggle_schedule();
+        app.select(0);
+        app.list_on_screen(false);
+        assert_eq!(app.selected, Some(0));
+        app.toggle_schedule();
 
         // Nothing playing: the selection stays and is scrolled to.
         app.playing = None;

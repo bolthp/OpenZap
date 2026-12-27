@@ -34,6 +34,10 @@ pub(super) struct BarState {
     pending: Option<f64>,
     /// Height measured on the previous frame, used to place the bar.
     height: f32,
+    /// The pointer is in use, so hovering over the bar holds it open. A
+    /// pointer left behind (where the window opened, a tap on the Deck)
+    /// is not: it may sit over the bar without anyone pointing there.
+    pointer_live: bool,
 }
 
 impl Default for BarState {
@@ -42,6 +46,7 @@ impl Default for BarState {
             until: 0.0,
             pending: None,
             height: 150.0,
+            pointer_live: false,
         }
     }
 }
@@ -61,6 +66,16 @@ impl BarState {
             self.show_for(time, secs);
         }
         keep || time < self.until
+    }
+
+    /// `pointer`: it moved or pressed this frame; `keys`: a key was
+    /// pressed (gamepad buttons arrive as keys too).
+    pub(super) fn note_input(&mut self, pointer: bool, keys: bool) {
+        if pointer {
+            self.pointer_live = true;
+        } else if keys {
+            self.pointer_live = false;
+        }
     }
 
     /// Seconds until the bar hides by itself, if it is on a timer.
@@ -116,7 +131,15 @@ impl App {
 
         // Mouse activity over the video brings the bar up.
         let pointer_over = ui.rect_contains_pointer(rect);
-        let moved = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
+        let (moved, pressed, keys) = ui.input(|i| {
+            let key = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
+            (
+                i.pointer.delta() != egui::Vec2::ZERO,
+                i.pointer.any_pressed(),
+                i.events.iter().any(key),
+            )
+        });
+        self.bar.note_input(moved || pressed, keys);
         if pointer_over && moved || response.clicked() {
             self.bar.show_for(time, BAR_IDLE_SECS);
         }
@@ -142,7 +165,8 @@ impl App {
         }
 
         let bar_top = rect.bottom() - self.bar.height;
-        let over_bar = pointer_over
+        let over_bar = self.bar.pointer_live
+            && pointer_over
             && ui
                 .input(|i| i.pointer.hover_pos())
                 .is_some_and(|p| p.y >= bar_top);
@@ -841,6 +865,57 @@ mod tests {
         assert!(bar.is_visible(10.0 + BAR_IDLE_SECS - 0.1, false));
         assert!(!bar.is_visible(10.0 + BAR_IDLE_SECS, false));
         assert_eq!(bar.remaining(100.0), None);
+    }
+
+    #[test]
+    fn only_a_pointer_in_use_holds_the_bar() {
+        let mut bar = BarState::default();
+        assert!(!bar.pointer_live, "where the window opened");
+        bar.note_input(false, false);
+        assert!(!bar.pointer_live);
+        bar.note_input(true, false);
+        assert!(bar.pointer_live);
+        bar.note_input(false, false);
+        assert!(bar.pointer_live, "a mouse resting on the bar");
+        bar.note_input(false, true);
+        assert!(!bar.pointer_live, "keys or a gamepad took over");
+        bar.note_input(true, true);
+        assert!(bar.pointer_live);
+    }
+
+    /// On the Deck the pointer stays where Steam's Play button was tapped,
+    /// which can be over the bar: the bar still hides after the start.
+    #[test]
+    fn a_pointer_left_over_the_bar_does_not_hold_it() {
+        let (playlist, epg) = crate::app::demo_data(0);
+        let mut app = App::new(playlist, epg, vec![]);
+        app.playing = Some(0);
+        app.stream = StreamState::Playing;
+        app.bar.request(BAR_START_SECS);
+        let ctx = egui::Context::default();
+        let size = egui::vec2(1280.0, 800.0);
+        let frame = |app: &mut App, time: f64, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| app.video_area(ui, true, 0))
+                .textures_delta
+                .clear();
+        };
+        let low = egui::pos2(640.0, 780.0);
+        frame(&mut app, 0.0, vec![egui::Event::PointerMoved(low)]);
+        let later = BAR_START_SECS + 1.0;
+        frame(&mut app, later, vec![]);
+        assert!(!app.bar.is_visible(later, false));
+        assert!(!app.bar.pointer_live);
+
+        // Moving the mouse onto the bar brings it up and holds it there.
+        let lower = low + egui::vec2(5.0, 5.0);
+        frame(&mut app, later, vec![egui::Event::PointerMoved(lower)]);
+        assert!(app.bar.pointer_live);
     }
 
     #[test]

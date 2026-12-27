@@ -273,6 +273,15 @@ Feature set to aim for (see the OTT-Play player for TVs); roughly by value.
 - [x] Interface scale (settings, `Ctrl` + `+`/`-`/`0`, 75–200 %) works on
       the Deck; no automatic "TV" scale for Game Mode needed (75 % is
       preferred there).
+- [ ] Bar stayed up after the start in Game Mode until the screen was
+      tapped (0.8.3, Deck, 2026-12-27): the hidden pointer stays where
+      Steam's Play button was tapped, over the bar, and hovering held it.
+      Fix: hovering holds the bar only while the pointer is in use (moved
+      or pressed since the last key or gamepad button). To check on the Deck.
+- [ ] After browsing the list and closing it, the bar showed the channel
+      last selected instead of the one playing (0.8.3, Deck, 2026-12-27).
+      Fix: the selection goes back to the channel playing when the list
+      goes away (not while the guide panel is open). To check on the Deck.
 
 ## Packaging
 
