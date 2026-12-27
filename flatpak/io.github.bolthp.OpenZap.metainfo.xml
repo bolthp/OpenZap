@@ -40,6 +40,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.8.4" date="2026-12-27">
+      <description>
+        <p>The control bar hides again after the start on the Steam Deck in Game Mode: a pointer left over it by a tap no longer holds it open. After browsing the channel list and closing it, the bar shows the channel playing again instead of the one last selected.</p>
+      </description>
+    </release>
     <release version="0.8.3" date="2026-12-16">
       <description>
         <p>The window keeps its size between runs again when the interface scale is not 100 %. Before, it came back smaller (or, below 100 %, larger) on every start.</p>
