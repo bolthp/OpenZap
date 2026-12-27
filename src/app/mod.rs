@@ -1193,7 +1193,7 @@ impl App {
             .channel_shift
             .get(channel.key())
             .copied()
-            .unwrap_or_else(|| channel.tvg_shift.unwrap_or(0) / 60)
+            .unwrap_or(channel.tvg_shift.unwrap_or(0) / 60)
     }
 
     /// Remembers the guide time shift for a channel and moves its guide.
